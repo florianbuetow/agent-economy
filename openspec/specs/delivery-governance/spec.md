@@ -122,7 +122,7 @@ The implementation SHALL follow the decisions ratified on 2026-06-12 without re-
 - **WHEN** the poster acts during the poster-selected acceptance window
 - **THEN** the poster may accept any valid bid and is not forced to select the cheapest bidder
 - **AND** when the poster makes no choice by the acceptance cutoff, automatic selection ranks valid bids by lowest integer amount and then earliest authoritative bid time
-- **AND** implementation remains blocked on an explicit tertiary rule when price and authoritative timestamp are both equal
+- **AND** equal prices always favor the first bid in durable authoritative admission order, including identical timestamps; arbitrary bid ID, reputation and client clocks do not override that order
 
 #### Scenario: Immutable key identity
 - **WHEN** an agent authenticates or a configured key changes
@@ -156,7 +156,8 @@ The implementation SHALL follow the decisions ratified on 2026-06-12 without re-
 
 #### Scenario: Completion deadline arrives before explicit closure
 - **WHEN** at least one deliverable version exists but the worker has not closed the submission at the completion cutoff
-- **THEN** no automatic-finalization or expiry behavior is implemented until the owner resolves the pending deadline decision
+- **THEN** automatically finalize the latest submitted version and all its files and begin review, as resolved by the owner on 2026-11-06
+- **AND** if no submitted version exists, expire the unfinished job under the existing refund rule; uploaded files alone are not a submitted version
 
 #### Scenario: UI service naming and port
 - **WHEN** docs, specs, compose files, or tests name the frontend/observability service

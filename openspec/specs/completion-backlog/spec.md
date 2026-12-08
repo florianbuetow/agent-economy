@@ -1339,15 +1339,15 @@ price/time ranking without adding a capability gate.
 - **WHEN** several independently keyed workers bid and the poster does not choose before the acceptance cutoff
 - **THEN** failing-first tests require the lowest amount to win, then the earliest authoritative bid time
 - **AND** tests preserve manual poster choice of any valid bid during the window, sealed bids, accepted-price settlement, exact replay and one lifecycle winner
-- **AND** an exact same-price/same-timestamp case remains explicitly unresolved until a tertiary rule is chosen
-- **Status:** OPEN — owner selected lowest price then earliest bid on 2026-11-05; exact timestamp tie-break remains pending.
+- **AND** equal-price/equal-timestamp tests preserve first authoritative admission order across concurrency, restart and replay
+- **Status:** OPEN — price/time ranking ratified; owner resolved exact timestamp ties on 2026-11-06: first admitted bid wins. Failing acceptance proof remains required.
 
 #### Scenario: T-241 Implement automatic best-bid award after poster inaction
-- **WHEN** T-240 has failing-first proof and the exact-timestamp tertiary tie-break is ratified
+- **WHEN** T-240 has failing-first proof
 - **THEN** Task Board performs one idempotent automatic acceptance at the acceptance cutoff without requiring the feeder process
 - **AND** manual poster acceptance before the cutoff remains authoritative and autonomous workers/feeders receive no platform capability preference
 - **AND** focused lifecycle/race/payment checks, independent review and final root CI pass
-- **Status:** OPEN — depends on T-240 and the pending tertiary tie decision; current feeder ranking by reputation is superseded for this fallback but no implementation change has begun.
+- **Status:** OPEN — depends on T-240; all ranking decisions are resolved; current feeder ranking by reputation is superseded for this fallback but no implementation change has begun.
 
 ### Requirement: Versioned work and explicit submission closure
 An accepted worker SHALL be able to create multiple immutable deliverable
@@ -1359,14 +1359,14 @@ versions during execution and explicitly close the latest version as final.
 - **AND** closure ends execution, makes the latest version and all its files final, excludes prior versions from final work and starts poster review
 - **AND** post-closure upload/version changes fail, exact retries remain idempotent and another identity cannot version or close the work
 - **AND** upload-key replay behavior remains governed separately by T-235/T-236
-- **Status:** OPEN — owner selected latest submitted version plus all of its files on 2026-11-05; completion-deadline behavior without explicit closure remains pending.
+- **Status:** OPEN — owner selected latest submitted version plus all of its files on 2026-11-05; owner resolved the deadline on 2026-11-06: finalize latest submitted version automatically, or expire if none exists. Failing acceptance proof remains required.
 
 #### Scenario: T-243 Implement versioned deliverables and worker closure
-- **WHEN** T-242 has failing-first proof and the no-close-at-deadline policy is ratified
+- **WHEN** T-242 has failing-first proof
 - **THEN** public SDK, Task Board, Gateway schema/operations, Court evidence and UI expose immutable versions plus an explicit worker close action
 - **AND** the final version alone drives review, dispute, ruling and payment while prior versions remain non-final audit history under existing access policy
 - **AND** focused file/lifecycle/recovery/browser checks, independent review and final root CI pass
-- **Status:** OPEN — depends on T-242 and the pending deadline decision; the current single submit-and-freeze transition is unchanged.
+- **Status:** OPEN — depends on T-242; deadline policy is resolved; the current single submit-and-freeze transition is unchanged.
 
 ### Requirement: Seven-service health dashboard
 The Agent Economy UI SHALL report the health of the seven platform services and
