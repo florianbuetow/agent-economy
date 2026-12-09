@@ -1378,7 +1378,7 @@ remain independently launched.
 - **THEN** failing-first API/browser tests require the dashboard to identify the affected service by the next configured health poll
 - **AND** healthy, degraded, unavailable and recovery states are textual and accessible rather than color-only
 - **AND** feeder/worker state is absent from the seven-service health contract and no automatic restart is asserted
-- **Status:** OPEN — owner ratified the dashboard and independent-agent boundary on 2026-11-05; no product dashboard exists yet.
+- **Status:** OPEN — owner ratified the dashboard and independent-agent boundary on 2026-11-05; no product dashboard exists yet. Design brief: `docs/specifications/service-health-dashboard-brief.md`.
 
 #### Scenario: T-245 Implement the service-health dashboard
 - **WHEN** T-244 has failing-first proof
