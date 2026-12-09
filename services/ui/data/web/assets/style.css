@@ -173,6 +173,8 @@
   /* The words carry the state; colour only reinforces it. All-healthy stays quiet. */
   .service-status {
     display: inline-flex; align-items: center; min-height: 32px; padding: 2px 8px;
+    /* Each run of text is its own flex item; keep the space that ends one. */
+    white-space: pre;
     font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
     border: 1px solid var(--border-hi); color: var(--text-dim);
     transition: color .15s, border-color .15s;

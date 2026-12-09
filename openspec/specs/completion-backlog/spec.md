@@ -1386,3 +1386,13 @@ remain independently launched.
 - **AND** demo startup keeps feeder/workers under separate explicit commands
 - **AND** focused outage/accessibility checks, independent review and final root CI pass
 - **Status:** CLOSED 2026-12-09 — `GET /api/services/health` returns bounded results for exactly the seven services; `/services.html` and a nav indicator on every page refresh at the configured `service_health.poll_interval_seconds`. An independent Codex review returned nine findings: eight were fixed and one (showing the upstream status word) was rejected, with the brief amended. Full root CI passed (exit 0). Automatic restart and host installation remain out of scope; the recovery binding inventory does not yet list the health URLs.
+
+#### Scenario: T-246 Write acceptance tests for drawn word spacing in the service-status indicator
+- **WHEN** the nav indicator reads "Services OK" or "N of 7 services down"
+- **THEN** a browser test measures the drawn gap between each pair of visible words and fails while any pair touches
+- **Status:** CLOSED 2026-12-10 — `test_indicator_words_are_visibly_separated` failed on all three cases (gap 0 between "Services" and "OK", "7" and "down").
+
+#### Scenario: T-247 Draw the spaces between the service-status indicator's words
+- **WHEN** T-246 has failing-first proof
+- **THEN** every pair of visible words in the indicator is drawn with a space on every page, and the accessible name is unchanged
+- **Status:** OPEN — fix applied (`white-space: pre` on `.service-status`); awaiting root CI.

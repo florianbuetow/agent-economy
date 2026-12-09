@@ -932,3 +932,60 @@ def test_state_text_meets_the_contrast_minimum_in_every_state(
     expect(services_page.indicator).to_have_attribute("data-state", "unknown")
     assert_rows_readable("stale")
     _assert_readable(services_page.list_error, "endpoint failure alert")
+
+
+# ---------------------------------------------------------------------------
+# T-246: the indicator's words are drawn apart, not only spelled apart
+# ---------------------------------------------------------------------------
+WORD_GAPS_SCRIPT = """
+(indicator) => {
+  const words = [];
+  const walker = document.createTreeWalker(indicator, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    // Words the landing nav hides from sight stay in the accessible name only.
+    if (getComputedStyle(node.parentElement).position === 'absolute') continue;
+    for (const match of node.textContent.matchAll(/\\S+/g)) {
+      const range = document.createRange();
+      range.setStart(node, match.index);
+      range.setEnd(node, match.index + match[0].length);
+      const box = range.getBoundingClientRect();
+      words.push({ text: match[0], left: box.left, right: box.right });
+    }
+  }
+  return words.slice(1).map((word, index) => ({
+    pair: words[index].text + '|' + word.text,
+    gap: word.left - words[index].right,
+  }));
+}
+"""
+# A drawn space in the indicator's 11px monospace type is over 6px wide.
+MIN_WORD_GAP_PX = 3
+
+
+@pytest.mark.parametrize(
+    "path,outage,visible_words",
+    [
+        ("/services.html", False, 2),
+        ("/observatory.html", True, 5),
+        ("/", True, 4),
+    ],
+)
+def test_indicator_words_are_visibly_separated(
+    services_page: ServicesPage,
+    health_upstreams: FakeHealthUpstreams,
+    path: str,
+    outage: bool,
+    visible_words: int,
+) -> None:
+    """ "Services OK" and "1 of 7 services down" are drawn with a space between words."""
+    services_page.navigate_to(path)
+    expect(services_page.indicator).to_have_text("Services OK")
+    if outage:
+        health_upstreams["court"].stop()
+        expect(services_page.indicator).to_have_text("1 of 7 services down", timeout=NEXT_POLL_MS)
+
+    gaps = services_page.indicator.evaluate(WORD_GAPS_SCRIPT)
+
+    assert len(gaps) == visible_words - 1
+    assert all(gap["gap"] >= MIN_WORD_GAP_PX for gap in gaps), gaps
