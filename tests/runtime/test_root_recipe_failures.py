@@ -73,6 +73,13 @@ def _copy_justfile(tmp_path: Path, ports: dict[str, int]) -> Path:
     assert source.count("sleep 0.02") == 1
     justfile = tmp_path / "justfile"
     justfile.write_text(source, encoding="utf-8")
+    # The root justfile imports this file; just refuses to parse without it.
+    imported = Path("config") / "ai-review" / "ai-review.just"
+    assert source.count(f"import '{imported.as_posix()}'") == 1
+    (tmp_path / imported).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / imported).write_text(
+        (_ROOT / imported).read_text(encoding="utf-8"), encoding="utf-8"
+    )
     return justfile
 
 
