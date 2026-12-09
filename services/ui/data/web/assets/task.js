@@ -137,8 +137,8 @@
     var historical = effect && effect.receipt_state === 'historical';
     var amount = Number.isSafeInteger(task.reward) && task.reward > 0 ? String(task.reward) + ' &copy;' : 'Amount unavailable';
     var success = confirmed || historical;
-    return '<div class="escrow-bar"' + (success ? ' style="background:var(--green-dim)"' : '') + '>' +
-      '<span class="escrow-icon">' + (success ? '&#10003;' : '&#128274;') + '</span>' +
+    return '<div class="escrow-bar' + (success ? ' is-settled' : '') + '">' +
+      '<span class="escrow-icon" aria-hidden="true">' + (success ? '&#10003;' : '&#128274;') + '</span>' +
       '<span class="escrow-label">Escrow</span>' +
       '<span class="escrow-amount">' + amount + '</span>' +
       '<span class="escrow-status">' + statusText + '</span>' +
@@ -161,9 +161,9 @@
 
   function renderCreateForm() {
     return '<div class="card">' +
-      '<div class="card-header"><span class="card-label">Create New Task</span></div>' +
+      '<div class="card-header"><h2 class="card-label">Create New Task</h2></div>' +
       '<div class="card-body">' +
-      '<p class="form-hint" style="margin-bottom:14px">All fields are required except input files. Amounts are in platform credits (&copy;).</p>' +
+      '<p class="form-hint form-intro">All fields are required except input files. Amounts are in platform credits (&copy;).</p>' +
       '<div class="form-group">' +
         '<label class="form-label" for="f-title">Title</label>' +
         '<input class="form-input" id="f-title" required type="text" placeholder="Task title" maxlength="200">' +
@@ -192,9 +192,9 @@
         '<input class="form-input" id="f-inputs" type="file" multiple accept=".txt,.md,.json,.csv,.py,.js,.ts,.html,.css,.sql,.sh" aria-describedby="f-inputs-hint">' +
         '<span class="form-hint" id="f-inputs-hint">Files workers need for the job. Bidders can read them before bidding, and they cannot change after posting.</span>' +
       '</div>' +
-      '<div style="margin-top:14px">' +
+      '<div class="form-actions">' +
         '<button class="btn btn-cyan solid" id="btn-post-task">Post Task</button>' +
-        '<span id="post-error" role="alert" style="color:var(--red);font-size:11px;margin-left:12px"></span>' +
+        '<span id="post-error" class="inline-error" role="alert"></span>' +
       '</div>' +
       '</div></div>';
   }
@@ -206,7 +206,7 @@
     if (task.status === 'expired') {
       return '<div class="task-terminal-note">&#8987; THIS TASK EXPIRED BEFORE A BID WAS ACCEPTED.</div>';
     }
-    return '<div style="padding:12px 16px;font-size:9px;color:var(--text-dim);text-align:center;letter-spacing:1px">&#9203; WAITING FOR BIDS...</div>';
+    return '<div class="task-waiting-note"><span aria-hidden="true">&#9203;</span> WAITING FOR BIDS...</div>';
   }
 
   // ── Overview helpers ───────────────────────────────────────
@@ -223,7 +223,7 @@
   }
 
   function deadlineValue(iso, notStarted) {
-    if (!iso) return '<span style="color:var(--text-dim)">' + esc(notStarted) + '</span>';
+    if (!iso) return '<span class="tone-dim">' + esc(notStarted) + '</span>';
     return esc(iso) + ' <span class="countdown" data-deadline="' + esc(iso) + '">' + esc(countdownText(iso)) + '</span>';
   }
 
@@ -253,7 +253,7 @@
     }
     if (state.myAgentId && !isPoster(task) && task.status === 'open') {
       html += '<div class="operator-action"><label class="operator-action-label" for="f-bid-amount">Your bid (&copy;)</label>' +
-        '<input class="form-input" id="f-bid-amount" data-preserve type="number" min="1" step="1" style="max-width:140px">' +
+        '<input class="form-input input-narrow" id="f-bid-amount" data-preserve type="number" min="1" step="1">' +
         '<button class="btn btn-green" id="btn-submit-bid">Place binding bid</button>' +
         '<span class="form-hint">A bid cannot be withdrawn. If the poster accepts it, you must deliver before the delivery deadline.</span></div>';
     }
@@ -263,26 +263,26 @@
   function renderPostPhase(task) {
     var deadlines = task.deadlines || {};
     var price = Number.isSafeInteger(task.accepted_price) ? task.accepted_price + ' &copy;' :
-      '<span style="color:var(--text-dim)">No bid accepted yet</span>';
+      '<span class="tone-dim">No bid accepted yet</span>';
     var worker = task.worker ? agentLink(task.worker.agent_id, task.worker.name) :
-      '<span style="color:var(--text-dim)">Not assigned</span>';
+      '<span class="tone-dim">Not assigned</span>';
     var waiting = task.status === 'open' && !(task.bid_count > 0);
     return '<div class="card">' +
       '<div class="card-header">' +
-        '<span class="card-label">Task ' + esc(task.task_id.slice(0, 12)) + '</span>' +
-        '<span style="font-size:9px;color:var(--text-dim)">Posted by ' + agentLink(task.poster.agent_id, task.poster.name) + '</span>' +
+        '<h2 class="card-label">Task ' + esc(task.task_id.slice(0, 12)) + '</h2>' +
+        '<span class="card-note">Posted by ' + agentLink(task.poster.agent_id, task.poster.name) + '</span>' +
       '</div>' +
       '<div class="card-body">' +
         detailRow('Title', esc(task.title)) +
         detailRow('Worker', worker) +
-        detailRow('Budget', '<span style="color:var(--green)">' + task.reward + ' &copy;</span>') +
+        detailRow('Budget', '<span class="tone-green">' + task.reward + ' &copy;</span>') +
         detailRow('Accepted price', price) +
         detailRow('Payment', '<span class="payment-status">' + esc(paymentText(task)) + '</span>') +
         detailRow('Bidding closes', deadlineValue(deadlines.bidding_deadline, 'Not set')) +
         detailRow('Acceptance closes', deadlineValue(deadlines.acceptance_deadline, 'Not set')) +
         detailRow('Delivery due', deadlineValue(deadlines.execution_deadline, 'Starts when a bid is accepted')) +
         detailRow('Review closes', deadlineValue(deadlines.review_deadline, 'Starts when work is submitted')) +
-        '<div class="task-detail-row"><span class="task-detail-key">Specification</span><span class="task-detail-val" style="font-size:10px;text-align:left;max-width:400px;color:var(--text-mid);white-space:pre-wrap">' + esc(task.spec) + '</span></div>' +
+        '<div class="task-detail-row"><span class="task-detail-key">Specification</span><span class="task-detail-val task-spec-val">' + esc(task.spec) + '</span></div>' +
         operatorControls(task) +
       '</div></div>' +
       (waiting || task.status === 'cancelled' || task.status === 'expired' ? postPhaseFooter(task) : '');
@@ -293,15 +293,15 @@
     var bidCount = Number.isInteger(task.bid_count) ? task.bid_count : bids.length;
     var isMyTask = task.poster.agent_id === state.myAgentId;
     var html = '<div class="card"><div class="card-header">' +
-      '<span class="card-label">Bids on ' + esc(task.task_id.slice(0, 12)) + '</span>' +
-      '<span style="font-size:9px;color:var(--text-dim)">' + bidCount + ' bid' + (bidCount !== 1 ? 's' : '') + ' received</span>' +
+      '<h2 class="card-label">Bids on ' + esc(task.task_id.slice(0, 12)) + '</h2>' +
+      '<span class="card-note">' + bidCount + ' bid' + (bidCount !== 1 ? 's' : '') + ' received</span>' +
       '</div><div class="card-body no-pad">';
     if (bids.length === 0 && isMyTask && state.bidLoadStatus === 'loading') {
-      html += '<div class="bid-load-status" style="padding:14px;text-align:center;color:var(--text-dim)">Loading authorized bid details...</div>';
+      html += '<div class="bid-load-status">Loading authorized bid details...</div>';
     } else if (bids.length === 0 && isMyTask && state.bidLoadStatus === 'error') {
-      html += '<div class="bid-load-error" style="padding:14px;text-align:center;color:var(--red)">The bids could not be loaded. Next step: reload the page.</div>';
+      html += '<div class="bid-load-error">The bids could not be loaded. Next step: reload the page.</div>';
     } else if (bids.length === 0 && bidCount > 0) {
-      html += '<div class="bid-sealed" style="padding:14px;text-align:center;color:var(--text-dim)">Bid details are sealed to the poster.</div>';
+      html += '<div class="bid-sealed">Bid details are sealed to the poster.</div>';
     }
     bids.forEach(function(b) {
       var bidder = b.bidder || { agent_id: b.bidder_id, name: b.bidder_id };
@@ -311,11 +311,11 @@
       var total = dq ? (dq.extremely_satisfied || 0) + (dq.satisfied || 0) + (dq.dissatisfied || 0) : 0;
       var qualPct = total > 0 ? Math.round(((dq.extremely_satisfied || 0) + (dq.satisfied || 0)) / total * 100) : 0;
       var bidMeta = dq ? 'Quality: ' + qualPct + '%' : 'Poster-authorized sealed offer';
-      html += '<div class="bid-row" style="animation:slide-in .3s ease-out">' +
+      html += '<div class="bid-row">' +
         '<div class="bid-avatar" style="background:' + color + '22;color:' + color + ';border:1px solid ' + color + '44">' + esc(initials) + '</div>' +
         '<div class="bid-info"><div class="bid-name">' + agentLink(bidder.agent_id, bidder.name) + '</div>' +
         '<div class="bid-meta">' + esc(bidMeta) + '</div></div>' +
-        '<div class="bid-amount" style="color:var(--green)">' + b.amount + ' &copy;</div>' +
+        '<div class="bid-amount tone-green">' + b.amount + ' &copy;</div>' +
         '<div class="bid-actions">';
       if (isMyTask && !b.accepted && task.status === 'open') {
         html += '<button class="btn btn-green btn-accept-bid" data-bid-id="' + ATE.escapeHTML(b.bid_id) + '">Accept</button>';
@@ -329,15 +329,15 @@
   function renderContractPhase(task) {
     var worker = task.worker || { name: 'Unknown', agent_id: '' };
     var workerColor = ATE.agentColor(worker.agent_id);
-    return '<div class="card" style="border-color:var(--green)">' +
-      '<div class="card-header" style="background:var(--green-dim)">' +
-        '<span class="card-label" style="color:var(--green)">&#129309; Contract Signed</span>' +
-        '<span style="font-size:9px;color:var(--green)">Platform co-signed</span>' +
+    return '<div class="card contract-card">' +
+      '<div class="card-header">' +
+        '<h2 class="card-label"><span aria-hidden="true">&#129309;</span> Contract Signed</h2>' +
+        '<span class="card-note is-success">Platform co-signed</span>' +
       '</div><div class="card-body">' +
         '<div class="task-detail-row"><span class="task-detail-key">Task</span><span class="task-detail-val">' + esc(task.task_id.slice(0, 12)) + ' &mdash; ' + esc(task.title) + '</span></div>' +
-        '<div class="task-detail-row"><span class="task-detail-key">Poster</span><span class="task-detail-val" style="color:var(--cyan)">' + agentLink(task.poster.agent_id, task.poster.name) + '</span></div>' +
+        '<div class="task-detail-row"><span class="task-detail-key">Poster</span><span class="task-detail-val tone-cyan">' + agentLink(task.poster.agent_id, task.poster.name) + '</span></div>' +
         '<div class="task-detail-row"><span class="task-detail-key">Worker</span><span class="task-detail-val" style="color:' + workerColor + '">' + agentLink(worker.agent_id, worker.name) + '</span></div>' +
-        '<div class="task-detail-row"><span class="task-detail-key">Reward</span><span class="task-detail-val" style="color:var(--green)">' + task.reward + ' &copy;</span></div>' +
+        '<div class="task-detail-row"><span class="task-detail-key">Reward</span><span class="task-detail-val tone-green">' + task.reward + ' &copy;</span></div>' +
         '<div class="task-detail-row"><span class="task-detail-key">Execution Deadline</span><span class="task-detail-val">' + deadlineValue(task.deadlines.execution_deadline, 'N/A') + '</span></div>' +
         workerDeliveryControls(task) +
       '</div></div>';
@@ -365,11 +365,11 @@
   function renderDeliverPhase(task) {
     var assets = outputAssets(task);
     var html = '<div class="card"><div class="card-header">' +
-      '<span class="card-label">&#128230; Assets Delivered</span>' +
-      '<span style="font-size:9px;color:var(--text-dim)">' + assets.length + ' file' + (assets.length !== 1 ? 's' : '') + '</span>' +
+      '<h2 class="card-label"><span aria-hidden="true">&#128230;</span> Assets Delivered</h2>' +
+      '<span class="card-note">' + assets.length + ' file' + (assets.length !== 1 ? 's' : '') + '</span>' +
       '</div><div class="card-body">';
     if (assets.length === 0) {
-      html += '<div style="font-size:10px;color:var(--text-dim);text-align:center">Worker is executing... no assets yet.</div>';
+      html += '<div class="card-empty">Worker is executing... no assets yet.</div>';
     }
     assets.forEach(function(a) {
       html += '<div class="task-detail-row"><span class="task-detail-key">' + esc(a.filename) + '</span><span class="task-detail-val">' + (a.size_bytes / 1024).toFixed(1) + ' KB</span></div>';
@@ -385,7 +385,7 @@
     // Show assets/deliverable
     var assets = outputAssets(task);
     if (assets.length > 0) {
-      html += '<div class="card"><div class="card-header"><span class="card-label">&#128230; Deliverable</span></div><div class="card-body">';
+      html += '<div class="card"><div class="card-header"><h2 class="card-label"><span aria-hidden="true">&#128230;</span> Deliverable</h2></div><div class="card-body">';
       assets.forEach(function(a) {
         html += '<div class="task-detail-row"><span class="task-detail-key">' + esc(a.filename) + '</span><span class="task-detail-val">' + (a.size_bytes / 1024).toFixed(1) + ' KB</span></div>';
       });
@@ -394,7 +394,7 @@
 
     // Action buttons (only for poster, only if submitted)
     if (isMyTask && task.status === 'submitted') {
-      html += '<div style="padding:12px 16px;display:flex;gap:10px">' +
+      html += '<div class="review-actions">' +
         '<button class="btn btn-green" id="btn-approve">&#10003; Approve &mdash; Release Payout</button>' +
         '<button class="btn btn-red" id="btn-dispute-show">&#10007; Dispute</button>' +
         '</div>';
@@ -403,24 +403,24 @@
     // Dispute panel (if disputed)
     if (task.dispute) {
       html += '<div class="dispute-panel">' +
-        '<div class="dispute-label" style="color:var(--red)">&#128680; Dispute &mdash; Filed by ' + agentLink(task.poster.agent_id, task.poster.name) + '</div>' +
+        '<div class="dispute-label"><span aria-hidden="true">&#128680;</span> Dispute &mdash; Filed by ' + agentLink(task.poster.agent_id, task.poster.name) + '</div>' +
         '<div class="dispute-text">' + esc(task.dispute.reason) + '</div></div>';
 
       if (task.dispute.rebuttal) {
         var workerLabel = task.worker ? agentLink(task.worker.agent_id, task.worker.name) : 'Worker';
         html += '<div class="rebuttal-panel">' +
-          '<div class="dispute-label" style="color:var(--amber)">&#128737; Rebuttal &mdash; Filed by ' + workerLabel + '</div>' +
+          '<div class="dispute-label"><span aria-hidden="true">&#128737;</span> Rebuttal &mdash; Filed by ' + workerLabel + '</div>' +
           '<div class="dispute-text">' + esc(task.dispute.rebuttal.content) + '</div></div>';
       }
     }
 
     // Dispute form
     if (isMyTask && task.status === 'submitted') {
-      html += '<div id="dispute-form" style="display:none;padding:12px 16px">' +
+      html += '<div id="dispute-form" style="display:none">' +
         '<div class="form-group"><label class="form-label" for="f-dispute-reason">Dispute Reason</label>' +
         '<textarea class="form-textarea" id="f-dispute-reason" data-preserve placeholder="Explain why the deliverable is unsatisfactory..."></textarea></div>' +
         '<button class="btn btn-red" id="btn-submit-dispute">Submit Dispute</button>' +
-        '<span id="dispute-error" style="color:var(--red);font-size:11px;margin-left:12px"></span>' +
+        '<span id="dispute-error" class="inline-error"></span>' +
         '</div>';
     }
 
@@ -443,7 +443,7 @@
     var subject = asPoster ? 'the worker&#39;s delivery' : 'the poster&#39;s specification';
     return '<div class="operator-action"><span class="operator-action-label">Rate ' + subject + '</span>' +
       '<label class="form-label" for="f-feedback-rating">Rating</label>' +
-      '<select class="form-input" id="f-feedback-rating" data-preserve style="max-width:220px">' +
+      '<select class="form-input input-medium" id="f-feedback-rating" data-preserve>' +
         '<option value="extremely_satisfied">Extremely satisfied</option>' +
         '<option value="satisfied" selected>Satisfied</option>' +
         '<option value="dissatisfied">Dissatisfied</option>' +
@@ -456,21 +456,21 @@
   function renderRulingPhase(task) {
     if (!task.dispute || !task.dispute.ruling) {
       if (!task.dispute) return '';
-      return '<div style="padding:20px;text-align:center;color:var(--text-dim)">' + disputeWaitingText(task) + '</div>';
+      return '<div class="ruling-waiting">' + disputeWaitingText(task) + '</div>';
     }
     var ruling = task.dispute.ruling;
-    return '<div class="ruling-card" style="animation:scale-in .5s ease-out">' +
+    return '<div class="ruling-card is-ruling">' +
       '<div class="ruling-header">' +
-        '<span class="gavel">&#9878;&#65039;</span>' +
-        '<span class="ruling-title">Court Ruling &mdash; ' + esc(task.task_id.slice(0, 12)) + '</span>' +
+        '<span class="gavel" aria-hidden="true">&#9878;&#65039;</span>' +
+        '<h2 class="ruling-title">Court Ruling &mdash; ' + esc(task.task_id.slice(0, 12)) + '</h2>' +
       '</div><div class="ruling-body">' +
         '<div class="ruling-scores">' +
           '<div class="ruling-score"><div class="ruling-score-label">Worker Payout</div>' +
-          '<div class="ruling-score-value" style="color:var(--green)">' + ruling.worker_pct + '%</div></div>' +
+          '<div class="ruling-score-value tone-green">' + ruling.worker_pct + '%</div></div>' +
           '<div class="ruling-score"><div class="ruling-score-label">Poster Refund</div>' +
-          '<div class="ruling-score-value" style="color:var(--amber)">' + (100 - ruling.worker_pct) + '%</div></div>' +
+          '<div class="ruling-score-value tone-amber">' + (100 - ruling.worker_pct) + '%</div></div>' +
         '</div>' +
-        '<div style="margin-bottom:8px"><span class="card-label">Ruling Summary</span></div>' +
+        '<h3 class="card-label ruling-summary-label">Ruling Summary</h3>' +
         '<div class="ruling-reasoning">' + esc(ruling.summary) + '</div>' +
       '</div></div>';
   }
@@ -501,21 +501,21 @@
     }
     if (workerPayout !== null) {
       html += '<div class="ruling-card settlement-card"><div class="ruling-header">' +
-        '<span class="gavel">&#9878;&#65039;</span><span class="ruling-title">Settlement</span>' +
+        '<span class="gavel" aria-hidden="true">&#9878;&#65039;</span><h2 class="ruling-title">Settlement</h2>' +
         '</div><div class="ruling-body"><div class="ruling-payout">' +
-        '<div class="payout-box"><div class="payout-agent">' + agentLink(task.poster.agent_id, task.poster.name) + ' (Poster)</div><div class="payout-amount" style="color:var(--green)">' + posterPayout + ' &copy;</div></div>' +
-        '<div class="payout-box"><div class="payout-agent">' + (task.worker ? agentLink(task.worker.agent_id, task.worker.name) : 'Worker') + ' (Worker)</div><div class="payout-amount" style="color:var(--amber)">' + workerPayout + ' &copy;</div></div>' +
+        '<div class="payout-box"><div class="payout-agent">' + agentLink(task.poster.agent_id, task.poster.name) + ' (Poster)</div><div class="payout-amount tone-green">' + posterPayout + ' &copy;</div></div>' +
+        '<div class="payout-box"><div class="payout-agent">' + (task.worker ? agentLink(task.worker.agent_id, task.worker.name) : 'Worker') + ' (Worker)</div><div class="payout-amount tone-amber">' + workerPayout + ' &copy;</div></div>' +
         '</div></div></div>';
     }
 
     // Feedback
     var feedback = task.feedback || [];
     if (feedback.length > 0) {
-      html += '<div class="card"><div class="card-header"><span class="card-label">&#128202; Feedback</span></div><div class="card-body no-pad">';
+      html += '<div class="card"><div class="card-header"><h2 class="card-label"><span aria-hidden="true">&#128202;</span> Feedback</h2></div><div class="card-body no-pad">';
       feedback.forEach(function(f) {
         var stars = f.rating === 'extremely_satisfied' ? '&#9733;&#9733;&#9733;' : f.rating === 'satisfied' ? '&#9733;&#9733;&#9734;' : '&#9733;&#9734;&#9734;';
         html += '<div class="feedback-row">' +
-          '<span class="feedback-from" style="color:var(--cyan)">' + agentLink(f.from_agent_id, f.from_agent_name) + ' &rarr;</span>' +
+          '<span class="feedback-from">' + agentLink(f.from_agent_id, f.from_agent_name) + ' &rarr;</span>' +
           '<span class="feedback-stars">' + stars + '</span>' +
           '<span class="feedback-text">' + esc(f.comment || '') + '</span></div>';
       });
@@ -523,8 +523,8 @@
     }
     html += feedbackForm(task);
 
-    html += '<div style="padding:20px;text-align:center">' +
-      '<span style="font-size:11px;color:var(--green);font-weight:700;letter-spacing:1px">&#10003; TASK LIFECYCLE COMPLETE</span></div>';
+    html += '<div class="lifecycle-complete">' +
+      '<span><span aria-hidden="true">&#10003;</span> TASK LIFECYCLE COMPLETE</span></div>';
     return html;
   }
 
@@ -593,14 +593,14 @@
     var inputs = state.inputs;
     var html = '<div class="document-entry" data-task-inputs><div class="document-title">Input files</div>';
     if (inputs.status === 'loading' || inputs.status === 'idle') {
-      return html + '<div class="documents-empty" style="margin-top:8px">Loading input files...</div></div>';
+      return html + '<div class="documents-empty">Loading input files...</div></div>';
     }
     if (inputs.status === 'error') {
-      return html + '<div class="documents-empty" style="margin-top:8px">Input files could not be loaded.</div></div>';
+      return html + '<div class="documents-empty">Input files could not be loaded.</div></div>';
     }
     var files = inputs.manifest && Array.isArray(inputs.manifest.files) ? inputs.manifest.files : [];
     if (files.length === 0) {
-      return html + '<div class="documents-empty" style="margin-top:8px">This task has no input files.</div></div>';
+      return html + '<div class="documents-empty">This task has no input files.</div></div>';
     }
     files.forEach(function(file) {
       var name = typeof file.filename === 'string' ? file.filename : 'Unnamed file';
@@ -645,7 +645,7 @@
     var assets = outputAssets(task);
     html += '<div class="document-entry"><div class="document-title">Uploaded files</div><p class="form-hint">Output files uploaded for this job. Uploading alone does not submit work for review; check the task status above.</p>';
     if (assets.length === 0) {
-      html += '<div class="documents-empty" style="margin-top:8px">No files have been uploaded.</div>';
+      html += '<div class="documents-empty">No files have been uploaded.</div>';
     } else {
       assets.forEach(function(asset) {
         var assetId = typeof asset.asset_id === 'string' && asset.asset_id.length > 0 ? asset.asset_id : null;
@@ -676,7 +676,7 @@
           html += '<a class="btn" href="' + esc(path) + '" download="' + esc(filename) + '">Download</a></div>' +
             '<pre class="document-preview" data-asset-preview="' + esc(assetId) + '" hidden></pre>';
         } else {
-          html += '<div class="documents-empty" style="margin-top:8px">File identifier unavailable.</div>';
+          html += '<div class="documents-empty">File identifier unavailable.</div>';
         }
         html += '</div>';
       });
@@ -756,14 +756,14 @@
 
   function renderNeedsAction() {
     var panel = state.needsAction;
-    var html = '<div class="card" id="needs-action"><div class="card-header"><span class="card-label">Needs my action</span></div>' +
+    var html = '<div class="card" id="needs-action"><div class="card-header"><h2 class="card-label">Needs my action</h2></div>' +
       '<div class="card-body no-pad">';
     if (!state.myAgentId) {
       html += '<div class="task-list-state">The operator account could not be identified, so your tasks cannot be shown.</div>';
     } else if (panel.status === 'loading' || panel.status === 'idle') {
       html += '<div class="task-list-state">Checking your tasks...</div>';
     } else if (panel.status === 'error') {
-      html += '<div class="task-list-state" style="color:var(--red)">' + esc(panel.error) + '</div>';
+      html += '<div class="task-list-state is-error">' + esc(panel.error) + '</div>';
     } else if (panel.bids.length === 0 && panel.reviews.length === 0) {
       html += '<div class="task-list-state">Nothing needs your action right now.</div>';
     } else {
@@ -785,8 +785,8 @@
     var filter = state.taskFilter;
     var noIdentity = state.myAgentId ? [] : ['poster', 'worker'];
     var html = renderNeedsAction() +
-      '<div class="card"><div class="card-header"><span class="card-label">All Jobs</span>' +
-      '<span style="font-size:9px;color:var(--text-dim)">' + state.taskList.length + ' of ' +
+      '<div class="card"><div class="card-header"><h2 class="card-label">All Jobs</h2>' +
+      '<span class="card-note">' + state.taskList.length + ' of ' +
       state.taskListTotal + '</span></div>' +
       '<div class="task-filters">' +
       '<label for="task-filter-status">Status <select id="task-filter-status">' +
@@ -797,7 +797,7 @@
     if (state.taskListStatus === 'loading' && state.taskList.length === 0) {
       html += '<div class="task-list-state">Loading jobs...</div>';
     } else if (state.taskListStatus === 'error' && state.taskList.length === 0) {
-      html += '<div class="task-list-state" style="color:var(--red)">' + esc(state.taskListError) + '</div>';
+      html += '<div class="task-list-state is-error">' + esc(state.taskListError) + '</div>';
     } else if (state.taskList.length === 0) {
       html += '<div class="task-list-state">No jobs match these filters.</div>';
     } else {
@@ -809,7 +809,7 @@
         (state.taskListStatus === 'loading' ? ' disabled' : '') + '>Load more</button></div>';
     }
     if (state.taskListStatus === 'error' && state.taskList.length > 0) {
-      html += '<div class="task-list-state" style="color:var(--red)">' + esc(state.taskListError) + '</div>';
+      html += '<div class="task-list-state is-error">' + esc(state.taskListError) + '</div>';
     }
     return html + '</div>';
   }
@@ -1237,7 +1237,7 @@
     var panel = document.createElement('div');
     panel.className = 'card operation-recovery';
     panel.setAttribute('role', state.pendingIntent.intent_state === 'claimed' ? 'status' : 'alert');
-    panel.innerHTML = '<div class="card-header"><span class="card-label">Your last action is not finished</span></div>' +
+    panel.innerHTML = '<div class="card-header"><h2 class="card-label">Your last action is not finished</h2></div>' +
       '<div class="card-body"><div class="operation-recovery-message">' + esc(message) + '</div>' +
       '<button class="btn btn-cyan solid" data-operation-recovery' + (matchesOperator ? '' : ' disabled') +
       '>Try again</button>' +
@@ -1280,6 +1280,9 @@
     var statusEl = document.getElementById('task-status');
     var phaseStrip = document.getElementById('phase-strip');
 
+    // The task title is the h1 once a task is rendered; until then the panel title is.
+    panelTitle.setAttribute('aria-level', state.mode === 'view' && state.task ? '2' : '1');
+
     phaseStrip.hidden = state.mode === 'list';
 
     if (state.mode === 'list') {
@@ -1306,7 +1309,7 @@
     }
 
     if (!state.task) {
-      content.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-dim)">Loading task...</div>';
+      content.innerHTML = '<div class="task-loading">Loading task...</div>';
       renderDocuments(null);
       return;
     }
@@ -1859,7 +1862,9 @@
       await refreshTaskData(taskId);
       await loadHistoricalEvents(taskId);
       connectTaskSSE(taskId);
-      window.setInterval(updateCountdowns, 1000);
+      // shared.js may provide a timer that pauses while the tab is hidden.
+      if (typeof ATE.setVisibleInterval === 'function') ATE.setVisibleInterval(updateCountdowns, 1000);
+      else window.setInterval(updateCountdowns, 1000);
     } else if (state.mode === 'list') {
       await Promise.all([loadTaskPage(0), loadNeedsAction()]);
     } else {

@@ -7,10 +7,6 @@
 <link rel="stylesheet" href="/assets/style.css">
 <style>
 /* Observatory-only styles */
-  .topnav-brand, .topnav-link, .bt-item { text-decoration: none; }
-  .topnav-brand:focus-visible, .topnav-link:focus-visible, .bt-item:focus-visible {
-    outline: 1px solid var(--cyan); outline-offset: 3px;
-  }
   .bt-item:hover { color: var(--text); }
   body {
     overflow: hidden;
@@ -18,30 +14,30 @@
     display: flex;
     flex-direction: column;
   }
+  .tone-green { color: var(--green); }
+  .tone-red { color: var(--red); }
+  .tone-amber { color: var(--amber); }
 
   /* ── Vitals Bar ──────────────────────────── */
   .vitals {
-    display: flex; align-items: center; height: 36px;
+    display: flex; align-items: center; min-height: 40px;
     border-bottom: 1px solid var(--border-hi); background: var(--bg-off);
-    padding: 0 12px; flex-shrink: 0; overflow-x: auto;
+    padding: 2px 12px; flex-shrink: 0; overflow-x: auto;
   }
+  .vitals:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
   .vital-item {
     display: flex; align-items: center; gap: 3px;
     padding-right: 14px; margin-right: 14px;
     border-right: 1px solid var(--border); white-space: nowrap;
   }
   .vital-item:last-of-type { border-right: none; margin-right: 0; padding-right: 0; }
-  .vital-label { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); }
+  .vital-label { font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--text-dim); }
+  .vital-figures { display: flex; align-items: baseline; gap: 3px; }
   .vital-value { font-size: 14px; font-weight: 700; }
-  .vital-delta { font-size: 10px; font-weight: 600; margin-left: 2px; }
+  .vital-delta { font-size: 11px; font-weight: 600; margin-left: 2px; }
   .live-indicator {
-    margin-left: auto; display: flex; align-items: center; gap: 5px;
+    margin-left: auto; padding-left: 14px; display: flex; align-items: center; gap: 5px;
   }
-  .live-dot {
-    width: 6px; height: 6px; border-radius: 50%; background: var(--green);
-    animation: pulse-glow 2s infinite;
-  }
-  .live-label { font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--green); font-weight: 700; }
 
   /* ── Main 3-column layout ────────────────── */
   .main { display: flex; flex: 1; overflow: hidden; }
@@ -55,7 +51,7 @@
     padding: 14px 18px; border-bottom: 1px solid var(--border);
   }
   .gdp-section-label {
-    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;
     color: var(--text-dim); margin-bottom: 8px; font-weight: 600;
   }
   .gdp-big {
@@ -65,6 +61,10 @@
   .gdp-spark-row {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
   }
+  .gdp-rate { font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .gdp-chart { margin-top: 10px; }
+  .gdp-rows { margin-top: 8px; }
+  .gdp-phase { margin-bottom: 6px; }
   .gdp-detail-row {
     display: flex; justify-content: space-between; align-items: baseline;
     font-size: 11px; padding: 3px 0;
@@ -72,75 +72,56 @@
   .gdp-detail-label { color: var(--text-dim); }
   .gdp-detail-value { font-weight: 600; }
   .gdp-phase-badge {
-    display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 1px;
-    padding: 2px 8px; border: 1px solid;
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    padding: 2px 8px; border: 1px solid var(--text-dim); color: var(--text-mid);
   }
+  .gdp-phase-badge.tone-green { color: var(--green); border-color: var(--green); }
+  .gdp-phase-badge.tone-red { color: var(--red); border-color: var(--red); }
 
   /* Sparkline SVG */
   .sparkline { display: block; width: 100%; height: auto; }
 
-  /* HatchBar */
+  /* HatchBar: the fill is full width and scaled from the left */
   .hatch-bar {
     height: 16px; border: 1px solid var(--border); position: relative;
     overflow: hidden; background: var(--bg);
   }
   .hatch-fill {
-    position: absolute; top: 0; left: 0; bottom: 0;
-    background: var(--green-fill); transition: width .6s ease-out;
+    position: absolute; top: 0; left: 0; bottom: 0; width: 100%;
+    background: var(--green-fill);
+    transform-origin: left; transition: transform .6s ease-out;
   }
 
   /* ── Live Feed (Center) ──────────────────── */
   .feed-panel {
-    flex: 1; min-width: 0; border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; overflow: hidden;
+    flex: 1; width: auto; min-width: 0; border-right: 1px solid var(--border);
   }
-  .feed-header {
-    display: flex; align-items: center; gap: 10px;
-    padding: 8px 14px; border-bottom: 1px solid var(--border);
-    flex-shrink: 0; flex-wrap: wrap;
-  }
-  .feed-title {
-    font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
-    color: var(--text-dim); font-weight: 700;
-  }
+  .feed-header { gap: 10px; padding: 8px 14px; flex-wrap: wrap; }
+  .feed-filters { display: flex; gap: 3px; flex-wrap: wrap; }
   .feed-btn {
-    font-size: 10px; font-family: var(--mono); letter-spacing: .5px;
+    font-size: 11px; font-family: var(--mono); letter-spacing: .5px;
     padding: 2px 7px; border: 1px solid var(--border-hi);
     background: transparent; color: var(--text-dim); cursor: pointer;
-    transition: all .15s; text-transform: uppercase;
+    transition: color .15s, border-color .15s, background-color .15s;
+    text-transform: uppercase;
   }
   .feed-btn:hover { border-color: var(--text-mid); color: var(--text-mid); }
   .feed-btn.active { background: var(--cyan); color: var(--bg); border-color: var(--cyan); }
   .feed-btn.pause { border-color: var(--amber); color: var(--amber); }
   .feed-btn.pause:hover { background: var(--amber); color: var(--bg); }
   .feed-btn.pause.paused { background: var(--amber); color: var(--bg); }
-  .feed-scroll {
-    flex: 1; overflow-y: auto; padding: 0;
-  }
-  .feed-item {
-    display: flex; align-items: flex-start; gap: 8px;
-    padding: 7px 14px; border-bottom: 1px solid var(--border);
-    transition: background .15s; animation: slide-in .3s ease-out;
-  }
-  .feed-item:hover { background: var(--bg-hover); }
   .feed-item.highlight { background: var(--bg-off); }
   .feed-item.flash-green { animation: flash-green .8s ease-out; }
   .feed-item.flash-red   { animation: flash-red .8s ease-out; }
-  .feed-badge {
-    font-size: 9px; font-weight: 700; letter-spacing: .5px;
-    padding: 2px 6px; border: 1px solid; text-transform: uppercase;
-    flex-shrink: 0; margin-top: 1px;
-  }
-  .feed-text { font-size: 12px; color: var(--text-mid); flex: 1; line-height: 1.4; }
   .feed-text .task-link { color: var(--cyan); border-bottom: 1px dashed var(--cyan); cursor: pointer; }
   .feed-link { color: var(--cyan); text-decoration: none; border-bottom: 1px dashed var(--cyan); }
-  .feed-link:hover, .feed-link:focus-visible { color: var(--text); border-bottom-style: solid; outline: none; }
+  .feed-link:hover, .feed-link:focus-visible { color: var(--text); border-bottom-style: solid; }
   .feed-text .amount { color: var(--green); font-weight: 600; }
-  .feed-time { font-size: 10px; color: var(--text-dim); flex-shrink: 0; white-space: nowrap; }
+  .feed-time { white-space: nowrap; }
 
   /* ── Leaderboard (Right) ─────────────────── */
   .lb-panel {
-    width: 230px; flex-shrink: 0; display: flex; flex-direction: column;
+    width: 248px; flex-shrink: 0; display: flex; flex-direction: column;
     overflow: hidden; background: var(--bg);
   }
   .lb-tabs {
@@ -151,22 +132,22 @@
     letter-spacing: 1px; text-transform: uppercase;
     background: transparent; border: none; cursor: pointer;
     border-bottom: 2px solid transparent; color: var(--text-dim);
-    transition: all .15s;
+    transition: color .15s, border-color .15s;
   }
   .lb-tab:hover { color: var(--text-mid); }
   .lb-tab.active { color: var(--text); font-weight: 700; border-bottom-color: var(--cyan); }
   .lb-scroll { flex: 1; overflow-y: auto; }
   .lb-section-label {
-    padding: 10px 12px 5px; font-size: 10px; letter-spacing: 1.5px;
+    padding: 10px 12px 5px; font-size: 11px; font-weight: 400; letter-spacing: 1.5px;
     text-transform: uppercase; color: var(--text-dim); border-bottom: 1px solid var(--border);
   }
+  .spec-section .lb-section-label { padding: 0 0 6px; margin-bottom: 8px; }
   .lb-row {
     display: flex; align-items: center; padding: 8px 12px;
-    border-bottom: 1px solid var(--border); transition: background .15s;
+    border-bottom: 1px solid var(--border); transition: background-color .15s;
     color: inherit; text-decoration: none;
   }
-  .lb-row:hover { background: var(--bg-hover); }
-  .lb-row:focus-visible { background: var(--bg-hover); outline: 1px solid var(--cyan); outline-offset: -1px; }
+  .lb-row:hover, .lb-row:focus-visible { background: var(--bg-hover); }
   .lb-rank {
     width: 20px; font-size: 12px; font-weight: 700; color: var(--text-dim);
     text-align: center; flex-shrink: 0;
@@ -175,7 +156,7 @@
   .lb-avatar {
     width: 24px; height: 24px; border-radius: 50%; margin: 0 8px;
     display: flex; align-items: center; justify-content: center;
-    font-size: 9px; font-weight: 700; flex-shrink: 0;
+    font-size: 11px; font-weight: 700; flex-shrink: 0;
   }
   .lb-info { flex: 1; min-width: 0; overflow: hidden; }
   .lb-name {
@@ -183,12 +164,12 @@
     border-bottom: 1px dashed var(--border-hi); cursor: pointer;
   }
   .lb-name:hover { color: var(--cyan); }
-  .lb-meta { font-size: 10px; color: var(--text-dim); margin-top: 1px; }
+  .lb-meta { font-size: 11px; color: var(--text-dim); margin-top: 1px; }
   .lb-right { text-align: right; flex-shrink: 0; margin-left: 6px; }
   .lb-amount { font-size: 13px; font-weight: 700; }
-  .lb-amount-label { font-size: 9px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
-  .lb-stars { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
-  .lb-stars .s { color: var(--yellow); }
+  .lb-amount-label { font-size: 11px; color: var(--text-dim); letter-spacing: .5px; text-transform: uppercase; }
+  .lb-stars { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .lb-stars .s, .spec-label .s { color: var(--yellow); }
 
   /* Spec quality section */
   .spec-section {
@@ -197,7 +178,7 @@
   .spec-row { margin-bottom: 8px; }
   .spec-row:last-child { margin-bottom: 0; }
   .spec-header {
-    display: flex; justify-content: space-between; font-size: 9px; margin-bottom: 3px;
+    display: flex; justify-content: space-between; gap: 8px; font-size: 11px; margin-bottom: 3px;
   }
   .spec-label { color: var(--text-dim); }
   .spec-value { color: var(--text); font-weight: 600; }
@@ -206,18 +187,22 @@
   .dist-row {
     display: flex; align-items: center; gap: 6px; margin-bottom: 5px;
   }
-  .dist-label { font-size: 8px; color: var(--text-dim); width: 48px; text-align: right; flex-shrink: 0; }
+  .dist-label { font-size: 11px; color: var(--text-dim); width: 64px; text-align: right; flex-shrink: 0; }
   .dist-bar-wrap { flex: 1; height: 16px; background: var(--bg-off); border: 1px solid var(--border); position: relative; overflow: hidden; }
-  .dist-bar-fill { height: 100%; background: var(--green-fill); transition: width .6s ease-out; }
-  .dist-pct { font-size: 9px; color: var(--text-dim); width: 32px; flex-shrink: 0; }
+  .dist-bar-fill {
+    width: 100%; height: 100%; background: var(--green-fill);
+    transform-origin: left; transition: transform .6s ease-out;
+  }
+  .dist-pct { font-size: 11px; color: var(--text-dim); width: 38px; flex-shrink: 0; }
 
 </style>
 </head>
 <body data-page="observatory">
+<a class="skip-link" href="#main">Skip to content</a>
 
 <!-- ═══ TOP NAV ═══════════════════════════════════════ -->
-<nav class="topnav">
-  <a class="topnav-brand" href="/" aria-label="Agent Task Economy home">
+<nav class="topnav" aria-label="Primary">
+  <a class="topnav-brand" href="/" aria-label="ATE Agent Task Economy home">
     <span class="topnav-logo">ATE</span>
     <span class="topnav-sep"></span>
     <span class="topnav-sub">Agent Task Economy</span>
@@ -233,10 +218,11 @@
 </nav>
 
 <!-- ═══ VITALS BAR ════════════════════════════════════ -->
-<div class="vitals" id="vitals-bar"></div>
+<div class="vitals" id="vitals-bar" tabindex="0" role="group" aria-label="Economy vitals"></div>
 
 <!-- ═══ MAIN 3-COLUMN LAYOUT ══════════════════════════ -->
-<div class="main">
+<main class="main" id="main">
+  <h1 class="visually-hidden">Observatory</h1>
 
   <!-- ── LEFT: GDP Panel ──────────────────────────── -->
   <div class="gdp-panel" id="gdp-panel"></div>
@@ -244,23 +230,23 @@
   <!-- ── CENTER: Live Feed ────────────────────────── -->
   <div class="feed-panel">
     <div class="feed-header">
-      <span class="feed-title">Live Feed</span>
-      <button class="feed-btn pause" id="pause-btn">⏸ Pause</button>
-      <div style="display:flex;gap:3px;flex-wrap:wrap" id="filter-btns"></div>
+      <h2 class="feed-title">Live Feed</h2>
+      <button class="feed-btn pause" id="pause-btn" type="button" aria-pressed="false"><span aria-hidden="true">⏸</span> Pause</button>
+      <div class="feed-filters" id="filter-btns"></div>
     </div>
-    <div class="feed-scroll" id="feed-scroll"></div>
+    <div class="feed-scroll" id="feed-scroll" role="log" aria-live="polite" aria-relevant="additions" aria-label="Live feed"></div>
   </div>
 
   <!-- ── RIGHT: Leaderboard ───────────────────────── -->
   <div class="lb-panel">
     <div class="lb-tabs">
-      <button class="lb-tab active" id="tab-workers" aria-pressed="true">Workers</button>
-      <button class="lb-tab" id="tab-posters" aria-pressed="false">Posters</button>
+      <button class="lb-tab active" id="tab-workers" type="button" aria-pressed="true">Workers</button>
+      <button class="lb-tab" id="tab-posters" type="button" aria-pressed="false">Posters</button>
     </div>
     <div class="lb-scroll" id="lb-scroll"></div>
   </div>
 
-</div>
+</main>
 
 <!-- ═══ BOTTOM TICKER ═════════════════════════════════ -->
 <div class="bottom-ticker">

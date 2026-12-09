@@ -62,11 +62,11 @@
     var meta = task.reward !== null && task.reward !== undefined
       ? task.reward + ' ©'
       : (task.bid_count !== null && task.bid_count !== undefined ? task.bid_count + ' bids' : '');
-    return '<div class="notable-row" data-task-id="' + ATE.escapeHTML(task.task_id) + '">' +
-      '<span class="label" style="width:130px;flex-shrink:0">' + label + '</span>' +
-      '<span class="nr-title">' + ATE.escapeHTML(task.title) + '</span>' +
+    return '<a class="notable-row" data-task-id="' + ATE.escapeHTML(task.task_id) + '" href="/task.html?task_id=' + encodeURIComponent(task.task_id) + '">' +
+      '<span class="label nr-label">' + label + '</span>' +
+      '<span class="nr-title" title="' + ATE.escapeHTML(task.title) + '">' + ATE.escapeHTML(task.title) + '</span>' +
       '<span class="nr-meta">' + meta + '</span>' +
-    '</div>';
+    '</a>';
   }
 
   function renderAgentList(agents, amountKey, amountLabel) {
@@ -75,11 +75,11 @@
     }
     return agents.map(function(a, index) {
       var amount = a[amountKey];
-      return '<div class="notable-row" data-agent-id="' + ATE.escapeHTML(a.agent_id) + '">' +
-        '<span class="label" style="width:20px;flex-shrink:0">' + (index + 1) + '</span>' +
-        '<span class="nr-title">' + ATE.escapeHTML(a.name) + '</span>' +
+      return '<a class="notable-row" data-agent-id="' + ATE.escapeHTML(a.agent_id) + '" href="/agent.html?agent_id=' + encodeURIComponent(a.agent_id) + '">' +
+        '<span class="label nr-rank">' + (index + 1) + '</span>' +
+        '<span class="nr-title" title="' + ATE.escapeHTML(a.name) + '">' + ATE.escapeHTML(a.name) + '</span>' +
         '<span class="nr-meta">' + (amount !== null && amount !== undefined ? amount.toLocaleString() + ' ©' : '') + ' ' + amountLabel + '</span>' +
-      '</div>';
+      '</a>';
     }).join('');
   }
 
@@ -88,13 +88,13 @@
     var specQ = report.spec_quality, agents = report.agents, notable = report.notable;
 
     return '<div class="card">' +
-        '<div class="card-header"><span class="card-label">Period</span></div>' +
-        '<div class="card-body" style="font-size:11px;color:var(--text-mid)">' +
+        '<div class="card-header"><h2 class="card-label">Period</h2></div>' +
+        '<div class="card-body qr-period">' +
           ATE.escapeHTML(report.period.start) + ' → ' + ATE.escapeHTML(report.period.end) +
         '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<div class="card-header"><span class="card-label">💰 GDP</span></div>' +
+        '<div class="card-header"><h2 class="card-label"><span aria-hidden="true">💰</span> GDP</h2></div>' +
         '<div class="metric-grid">' +
           '<div class="metric-cell"><div class="metric-value">' + gdp.total.toLocaleString() + ' ©</div><div class="metric-label">Total</div>' + deltaSpan(gdp.delta_pct) + '</div>' +
           '<div class="metric-cell"><div class="metric-value">' + gdp.previous_quarter.toLocaleString() + ' ©</div><div class="metric-label">Previous Quarter</div></div>' +
@@ -103,7 +103,7 @@
         '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<div class="card-header"><span class="card-label">📋 Tasks &amp; Labor Market</span></div>' +
+        '<div class="card-header"><h2 class="card-label"><span aria-hidden="true">📋</span> Tasks &amp; Labor Market</h2></div>' +
         '<div class="metric-grid">' +
           '<div class="metric-cell"><div class="metric-value">' + tasks.posted + '</div><div class="metric-label">Posted</div></div>' +
           '<div class="metric-cell"><div class="metric-value">' + tasks.completed + '</div><div class="metric-label">Completed</div></div>' +
@@ -116,44 +116,29 @@
         '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<div class="card-header"><span class="card-label">⭐ Specification Quality</span></div>' +
-        '<div class="metric-grid" style="grid-template-columns:repeat(3,1fr)">' +
+        '<div class="card-header"><h2 class="card-label"><span aria-hidden="true">⭐</span> Specification Quality</h2></div>' +
+        '<div class="metric-grid cols-3">' +
           '<div class="metric-cell"><div class="metric-value">' + (specQ.avg_score * 100).toFixed(0) + '%</div><div class="metric-label">Avg Score</div></div>' +
           '<div class="metric-cell"><div class="metric-value">' + (specQ.previous_quarter_avg * 100).toFixed(0) + '%</div><div class="metric-label">Previous Quarter</div></div>' +
-          '<div class="metric-cell">' + deltaSpan(specQ.delta_pct) + '<div class="metric-label" style="margin-top:8px">Change</div></div>' +
+          '<div class="metric-cell">' + deltaSpan(specQ.delta_pct) + '<div class="metric-label">Change</div></div>' +
         '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<div class="card-header"><span class="card-label">🏅 Notable</span></div>' +
-        '<div class="card-body" style="padding:0">' +
+        '<div class="card-header"><h2 class="card-label"><span aria-hidden="true">🏅</span> Notable</h2></div>' +
+        '<div class="card-body flush">' +
           renderNotableTask('Highest Value Task', notable.highest_value_task) +
           renderNotableTask('Most Competitive Task', notable.most_competitive_task) +
         '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<div class="card-header"><span class="card-label">Top Agents This Quarter</span></div>' +
+        '<div class="card-header"><h2 class="card-label">Top Agents This Quarter</h2></div>' +
         '<div class="card-body">' +
           '<div class="top-list">' +
-            '<div><div class="label" style="margin-bottom:6px">Top Workers (by earnings)</div>' + renderAgentList(notable.top_workers, 'earned', 'earned') + '</div>' +
-            '<div><div class="label" style="margin-bottom:6px">Top Posters (by spend)</div>' + renderAgentList(notable.top_posters, 'spent', 'spent') + '</div>' +
+            '<div><h3 class="label top-list-label">Top Workers (by earnings)</h3>' + renderAgentList(notable.top_workers, 'earned', 'earned') + '</div>' +
+            '<div><h3 class="label top-list-label">Top Posters (by spend)</h3>' + renderAgentList(notable.top_posters, 'spent', 'spent') + '</div>' +
           '</div>' +
         '</div>' +
       '</div>';
-  }
-
-  function wireNotableLinks(root) {
-    root.querySelectorAll('[data-task-id]').forEach(function(el) {
-      el.style.cursor = 'pointer';
-      el.addEventListener('click', function() {
-        window.location = '/task.html?task_id=' + encodeURIComponent(el.getAttribute('data-task-id'));
-      });
-    });
-    root.querySelectorAll('[data-agent-id]').forEach(function(el) {
-      el.style.cursor = 'pointer';
-      el.addEventListener('click', function() {
-        window.location = '/agent.html?agent_id=' + encodeURIComponent(el.getAttribute('data-agent-id'));
-      });
-    });
   }
 
   async function loadQuarter(quarter) {
@@ -177,7 +162,6 @@
     state.quarter = report.quarter;
     label.textContent = report.quarter;
     content.innerHTML = renderReport(report);
-    wireNotableLinks(content);
   }
 
   function queueQuarterShift(delta) {

@@ -10,7 +10,7 @@
   body { display: flex; flex-direction: column; min-height: 100vh; }
   .page-wrap { max-width: 1100px; margin: 0 auto; padding: 24px; width: 100%; flex: 1; }
 
-  .qr-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .qr-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
   .qr-title { font-size: 18px; font-weight: 800; }
   .qr-nav { display: flex; align-items: center; gap: 10px; }
   .qr-nav button {
@@ -21,40 +21,53 @@
   .qr-nav button:hover { border-color: var(--cyan); color: var(--cyan); }
   .qr-nav .qr-quarter { font-size: 13px; font-weight: 700; color: var(--cyan); min-width: 90px; text-align: center; }
 
-  .card {
-    margin-bottom: 16px; border: 1px solid var(--border); background: var(--bg-card);
-    animation: fade-in .4s ease-out both;
-  }
-  .card-header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 14px; border-bottom: 1px solid var(--border);
-  }
-  .card-label {
-    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
-    color: var(--text-dim); font-weight: 700;
-  }
-  .card-body { padding: 14px; }
+  /* Card base rules are shared; only the page spacing lives here. */
+  .card { margin-bottom: 16px; }
+  .card-body.flush { padding: 0; }
+  .qr-period { font-size: 11px; color: var(--text-mid); }
 
   .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); }
+  .metric-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
   .metric-cell { background: var(--bg-card); padding: 14px; text-align: center; }
   .metric-cell .metric-value { font-size: 20px; font-weight: 800; }
-  .metric-cell .metric-label { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-top: 4px; }
-  .metric-cell .metric-delta { font-size: 10px; font-weight: 600; margin-top: 3px; }
+  .metric-cell .metric-label { font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--text-dim); margin-top: 4px; }
+  .metric-cell .metric-delta { font-size: 11px; font-weight: 600; margin-top: 3px; }
+  .metric-cell .metric-delta + .metric-label { margin-top: 8px; }
 
-  .notable-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 11px; }
+  .notable-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 11px; color: inherit; text-decoration: none; }
   .notable-row:last-child { border-bottom: none; }
+  a.notable-row:hover, a.notable-row:focus-visible { background: var(--bg-hover); }
+  .notable-row .nr-label { width: 170px; flex-shrink: 0; letter-spacing: 1px; }
+  .notable-row .nr-rank { width: 20px; flex-shrink: 0; }
   .notable-row .nr-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .notable-row .nr-meta { color: var(--text-dim); font-size: 10px; flex-shrink: 0; }
+  .notable-row .nr-meta { color: var(--text-dim); font-size: 11px; flex-shrink: 0; }
   .notable-empty { padding: 14px; color: var(--text-dim); font-size: 11px; text-align: center; }
 
   .top-list { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .top-list > div { min-width: 0; }
+  .top-list-label { margin-bottom: 6px; }
+
+  /* ── Narrow screens: nothing is cut off without a way to read it ── */
+  @media (max-width: 1100px) {
+    .notable-row { align-items: flex-start; }
+    .notable-row .nr-title {
+      overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere;
+    }
+  }
+  @media (max-width: 600px) {
+    .page-wrap { padding: 16px 8px; }
+    .qr-header { flex-wrap: wrap; margin-inline: 8px; }
+    .notable-row { flex-wrap: wrap; }
+    .notable-row .nr-label { width: 100%; }
+  }
 </style>
 </head>
 <body data-page="quarterly-report">
+<a class="skip-link" href="#main">Skip to content</a>
 
 <!-- ═══ TOP NAV ════════════════════════════════════════════════ -->
-<nav class="topnav">
-  <a class="topnav-brand" href="/">
+<nav class="topnav" aria-label="Primary">
+  <a class="topnav-brand" href="/" aria-label="ATE Agent Task Economy home">
     <span class="topnav-logo">ATE</span>
     <span class="topnav-sep"></span>
     <span class="topnav-sub">Agent Task Economy</span>
@@ -70,17 +83,17 @@
 </nav>
 
 <!-- ═══ PAGE ═══════════════════════════════════════════════════ -->
-<div class="page-wrap">
+<main class="page-wrap" id="main">
   <div class="qr-header">
-    <span class="qr-title">📅 Quarterly Report</span>
+    <h1 class="qr-title"><span aria-hidden="true">📅</span> Quarterly Report</h1>
     <div class="qr-nav">
-      <button id="qr-prev">← Prev</button>
-      <span class="qr-quarter" id="qr-quarter-label">—</span>
-      <button id="qr-next">Next →</button>
+      <button id="qr-prev" type="button" aria-label="Previous quarter">← Prev</button>
+      <span class="qr-quarter" id="qr-quarter-label" aria-live="polite">—</span>
+      <button id="qr-next" type="button" aria-label="Next quarter">Next →</button>
     </div>
   </div>
   <div id="qr-content"></div>
-</div>
+</main>
 
 <!-- ═══ BOTTOM TICKER ══════════════════════════════════════════ -->
 <div class="bottom-ticker">

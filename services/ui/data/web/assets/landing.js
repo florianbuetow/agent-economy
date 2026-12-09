@@ -4,101 +4,139 @@
   var ATE = window.ATE;
   var S = ATE.S;
 
+  // Refresh cadences (milliseconds).
+  var METRICS_REFRESH_MS = 5000;
+  var LEADERBOARD_REFRESH_MS = 10000;
+  var STORY_ROTATE_MS = 12000;
+  var CLOCK_TICK_MS = 1000;
+
+  // True once /api/metrics has answered; the story must not describe figures that never loaded.
+  var metricsLoaded = false;
+
+  // Timers pause while the tab is hidden when the shared helper is available.
+  function every(fn, ms) {
+    return typeof ATE.setVisibleInterval === 'function' ? ATE.setVisibleInterval(fn, ms) : setInterval(fn, ms);
+  }
+
+  // Tickers scroll as a doubled stream; with reduced motion they are a static strip rendered once.
+  function tickerCopies() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 2;
+  }
+
+  function upClass(up) {
+    return up === true ? 'up' : up === false ? 'down' : 'muted';
+  }
+
   function buildTopTicker() {
     var track = document.getElementById('ticker-track');
     if (!track) return;
     ATE.buildTopTicker(track);
+    // When the stream is rendered twice for the seamless scroll, expose it once.
+    if (tickerCopies() !== 2) return;
+    var items = track.querySelectorAll('.ticker-item');
+    for (var i = items.length / 2; i < items.length; i++) {
+      items[i].setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  // ── KPI strip ─────────────────────────────────────────────
+  function kpiData() {
+    var trend = ATE.trendVisual(S.taskCreationTrend);
+    return [
+      { label: 'Economy GDP', value: S.gdp.total.toLocaleString() + ' ©', note: (S.gdp.rate > 0 ? '+' : '') + S.gdp.rate.toFixed(0) + '/hr', up: S.gdp.rate > 0 ? true : S.gdp.rate < 0 ? false : null },
+      { label: 'Active Agents', value: S.agents.active.toLocaleString(), note: 'of ' + S.agents.total + ' registered', up: null },
+      { label: 'Tasks Completed', value: S.tasks.completedAll.toLocaleString() + '+', note: 'all-time', up: null },
+      { label: 'Spec Quality', value: Math.round(S.specQ.avg) + '%', note: (S.specQ.delta >= 0 ? '↑ ' : '↓ ') + Math.abs(S.specQ.delta).toFixed(1) + '% this week', up: S.specQ.delta > 0 ? true : S.specQ.delta < 0 ? false : null },
+      { label: 'Economy Phase', value: S.phase.toUpperCase(), isText: true, note: 'tasks ' + trend.arrow, up: trend.up }
+    ];
   }
 
   function buildKPIStrip() {
-    var kpis = [
-      { label: 'Economy GDP', value: S.gdp.total, suffix: ' \u00a9', note: '+' + S.gdp.rate.toFixed(0) + '/hr', noteUp: true },
-      { label: 'Active Agents', value: S.agents.active, suffix: '', note: 'of ' + S.agents.total + ' registered', noteUp: null },
-      { label: 'Tasks Completed', value: S.tasks.completedAll, suffix: '+', note: 'all-time', noteUp: null },
-      { label: 'Spec Quality', value: Math.round(S.specQ.avg), suffix: '%', note: (S.specQ.delta >= 0 ? '\u2191 ' : '\u2193 ') + Math.abs(S.specQ.delta).toFixed(1) + '% this week', noteUp: S.specQ.delta > 0 ? true : S.specQ.delta < 0 ? false : null },
-      { label: 'Economy Phase', value: null, text: S.phase.toUpperCase(), suffix: '', note: 'tasks ' + ATE.trendVisual(S.taskCreationTrend).arrow, noteUp: ATE.trendVisual(S.taskCreationTrend).up }
-    ];
-
     var strip = document.getElementById('kpi-strip');
     if (!strip) return;
-
-    strip.innerHTML = kpis.map(function(kpi, index) {
-      var noteClass = kpi.noteUp === true ? 'up' : kpi.noteUp === false ? 'down' : 'muted';
-      var display = kpi.text || '0';
-      return '<div class="kpi-cell" style="animation-delay:' + (index * 0.08) + 's" data-target="' + (kpi.value || 0) + '" data-suffix="' + kpi.suffix + '" data-text="' + (kpi.text || '') + '"><div class="kpi-label">' + kpi.label + '</div><div class="kpi-value" id="kpi-' + index + '">' + display + '</div><div class="kpi-note ' + noteClass + '">' + kpi.note + '</div></div>';
+    strip.innerHTML = kpiData().map(function(kpi, index) {
+      return '<div class="kpi-cell"><div class="kpi-label">' + kpi.label + '</div><div class="kpi-value' + (kpi.isText ? ' is-text' : '') + '" id="kpi-' + index + '"></div><div class="kpi-note"></div></div>';
     }).join('');
+    updateKPIValues();
+  }
 
-    document.querySelectorAll('.kpi-cell').forEach(function(cell, index) {
-      var target = parseInt(cell.dataset.target, 10);
-      var suffix = cell.dataset.suffix;
-      var text = cell.dataset.text;
-      if (text) return;
-      var valueEl = cell.querySelector('.kpi-value');
-      ATE.animateCounter(valueEl, 0, target, 1800 + index * 200, suffix);
+  function updateKPIValues() {
+    var noteEls = document.querySelectorAll('.kpi-note');
+    kpiData().forEach(function(kpi, index) {
+      var valueEl = document.getElementById('kpi-' + index);
+      if (valueEl) valueEl.textContent = kpi.value;
+      var noteEl = noteEls[index];
+      if (noteEl) {
+        noteEl.textContent = kpi.note;
+        noteEl.className = 'kpi-note ' + upClass(kpi.up);
+      }
     });
   }
 
-  var boardBuilt = false;
+  // ── Exchange board ────────────────────────────────────────
   var clockIntervalId = null;
 
-  function buildExchangeBoard() {
+  function boardCells() {
     function fmtDelta(val) {
-      if (val == null) return '\u2013';
+      if (val == null) return '–';
       return (val >= 0 ? '+' : '') + val.toFixed(1) + '%';
     }
     function fmtDeltaAbs(val) {
-      if (val == null) return '\u2013';
+      if (val == null) return '–';
       return (val >= 0 ? '+' : '') + Math.round(val);
     }
     function spark(key) {
       var data = S.sparklines[key];
       return data && data.length >= 2 ? data : [0];
     }
-    var cells = [
-      { label: 'GDP Total', value: S.gdp.total.toLocaleString() + ' \u00a9', delta: fmtDelta(S.gdp.delta24h), up: S.gdp.delta24h != null ? S.gdp.delta24h > 0 : null, spark: S.gdpHistory.length >= 2 ? S.gdpHistory : [0] },
-      { label: 'GDP Last 24h', value: S.gdp.last24h.toLocaleString() + ' \u00a9', delta: fmtDelta(S.gdp.delta24h), up: S.gdp.delta24h != null ? S.gdp.delta24h > 0 : null, spark: S.gdpHistory.length >= 2 ? S.gdpHistory : [0] },
-      { label: 'GDP / Agent', value: Math.round(S.gdp.perAgent).toLocaleString(), delta: '\u2013', up: null, spark: S.gdpHistory.length >= 2 && S.agents.active > 0 ? S.gdpHistory.map(function(v) { return v / S.agents.active; }) : [0] },
-      { label: 'GDP Rate', value: S.gdp.rate.toFixed(1) + ' \u00a9/hr', delta: fmtDelta(S.gdp.delta1h), up: S.gdp.delta1h != null ? S.gdp.delta1h > 0 : null, spark: S.gdpHistory.length >= 2 ? S.gdpHistory.slice(1).map(function(v, i) { return v - S.gdpHistory[i]; }) : [0] },
+    return [
+      { label: 'GDP Total', value: S.gdp.total.toLocaleString() + ' ©', delta: fmtDelta(S.gdp.delta24h), up: S.gdp.delta24h != null ? S.gdp.delta24h > 0 : null, spark: S.gdpHistory.length >= 2 ? S.gdpHistory : [0] },
+      { label: 'GDP Last 24h', value: S.gdp.last24h.toLocaleString() + ' ©', delta: fmtDelta(S.gdp.delta24h), up: S.gdp.delta24h != null ? S.gdp.delta24h > 0 : null, spark: S.gdpHistory.length >= 2 ? S.gdpHistory : [0] },
+      { label: 'GDP / Agent', value: Math.round(S.gdp.perAgent).toLocaleString(), delta: '–', up: null, spark: S.gdpHistory.length >= 2 && S.agents.active > 0 ? S.gdpHistory.map(function(v) { return v / S.agents.active; }) : [0] },
+      { label: 'GDP Rate', value: S.gdp.rate.toFixed(1) + ' ©/hr', delta: fmtDelta(S.gdp.delta1h), up: S.gdp.delta1h != null ? S.gdp.delta1h > 0 : null, spark: S.gdpHistory.length >= 2 ? S.gdpHistory.slice(1).map(function(v, i) { return v - S.gdpHistory[i]; }) : [0] },
       { label: 'Open Tasks', value: String(S.tasks.open), delta: fmtDeltaAbs(S.tasks.deltaOpen), up: S.tasks.deltaOpen != null ? S.tasks.deltaOpen < 0 : null, spark: spark('open_tasks') },
-      { label: 'In Execution', value: String(S.tasks.inExec), delta: '\u2013', up: null, spark: spark('in_execution') },
+      { label: 'In Execution', value: String(S.tasks.inExec), delta: '–', up: null, spark: spark('in_execution') },
       { label: 'Completion Rate', value: (S.tasks.completionRate * 100).toFixed(0) + '%', delta: fmtDelta(S.tasks.deltaCompleted24h), up: S.tasks.deltaCompleted24h != null ? S.tasks.deltaCompleted24h > 0 : null, spark: spark('completion_rate') },
-      { label: 'Disputes Active', value: String(S.tasks.disputed), delta: '\u2013', up: null, spark: spark('disputes_active') },
-      { label: 'Escrow Locked', value: S.escrow.locked.toLocaleString() + ' \u00a9', delta: fmtDelta(S.escrow.deltaLocked), up: S.escrow.deltaLocked != null ? S.escrow.deltaLocked > 0 : null, spark: spark('escrow_locked') },
+      { label: 'Disputes Active', value: String(S.tasks.disputed), delta: '–', up: null, spark: spark('disputes_active') },
+      { label: 'Escrow Locked', value: S.escrow.locked.toLocaleString() + ' ©', delta: fmtDelta(S.escrow.deltaLocked), up: S.escrow.deltaLocked != null ? S.escrow.deltaLocked > 0 : null, spark: spark('escrow_locked') },
       { label: 'Avg Bids/Task', value: S.labor.avgBids.toFixed(1), delta: fmtDelta(S.labor.deltaAvgBids), up: S.labor.deltaAvgBids != null ? S.labor.deltaAvgBids > 0 : null, spark: spark('avg_bids_per_task') },
-      { label: 'Avg Reward', value: Math.round(S.labor.avgReward) + ' \u00a9', delta: fmtDelta(S.labor.deltaAvgReward), up: S.labor.deltaAvgReward != null ? S.labor.deltaAvgReward > 0 : null, spark: spark('avg_reward') },
-      { label: 'Unemployment', value: (S.labor.unemployment * 100).toFixed(1) + '%', delta: '\u2013', up: null, spark: spark('unemployment_rate') },
+      { label: 'Avg Reward', value: Math.round(S.labor.avgReward) + ' ©', delta: fmtDelta(S.labor.deltaAvgReward), up: S.labor.deltaAvgReward != null ? S.labor.deltaAvgReward > 0 : null, spark: spark('avg_reward') },
+      { label: 'Unemployment', value: (S.labor.unemployment * 100).toFixed(1) + '%', delta: '–', up: null, spark: spark('unemployment_rate') },
       { label: 'Spec Quality', value: Math.round(S.specQ.avg) + '%', delta: (S.specQ.delta >= 0 ? '+' : '') + S.specQ.delta.toFixed(1) + '%', up: S.specQ.delta > 0 ? true : S.specQ.delta < 0 ? false : null, spark: spark('spec_quality') },
-      { label: 'Registered', value: String(S.agents.total), delta: '\u2013', up: null, spark: spark('registered_agents') },
-      { label: 'Rewards 51-100\u00a9', value: S.rewardDist['51-100'] + '%', delta: '', up: null, spark: [0] }
+      { label: 'Registered', value: String(S.agents.total), delta: '–', up: null, spark: spark('registered_agents') },
+      { label: 'Rewards 51-100©', value: S.rewardDist['51-100'] + '%', delta: '', up: null, spark: [0] }
     ];
+  }
 
+  // Cells and bars are created once and then updated in place, so a refresh
+  // never replaces a node (hover and focus survive, nothing re-renders).
+  function buildExchangeBoard() {
     var grid = document.getElementById('board-grid');
     if (!grid) return;
+    var cells = boardCells();
 
-    var isRebuild = boardBuilt;
-    boardBuilt = true;
-
+    while (grid.children.length > cells.length) {
+      grid.lastElementChild.remove();
+    }
     cells.forEach(function(cell, index) {
       var node = grid.children[index];
       if (!node) {
         node = document.createElement('div');
         node.className = 'board-cell';
-        node.innerHTML = '<div class="cell-label"></div><div class="cell-value"></div><div class="cell-delta"></div><div class="cell-spark"></div>';
-        if (!isRebuild) node.style.animation = 'fade-in-up .5s ease-out ' + (index * 0.04) + 's both';
+        node.innerHTML = '<div class="cell-label"></div><div class="cell-value"></div><div class="cell-delta"></div><div class="cell-spark" aria-hidden="true"></div>';
         grid.appendChild(node);
       }
-      var deltaClass = cell.up === true ? 'up' : cell.up === false ? 'down' : 'muted';
-      var sparkColor = cell.up === true ? 'var(--green)' : cell.up === false ? 'var(--red)' : 'var(--text-dim)';
-      var arrow = cell.up === true ? '\u25b2' : cell.up === false ? '\u25bc' : '\u2013';
-      var valueColor = cell.up === true ? 'var(--green)' : cell.up === false ? 'var(--red)' : 'var(--text)';
+      var direction = cell.up === true ? 'up' : cell.up === false ? 'down' : '';
+      var arrow = cell.up === true ? '▲' : cell.up === false ? '▼' : '–';
       node.querySelector('.cell-label').textContent = cell.label;
       var valueNode = node.querySelector('.cell-value');
       valueNode.textContent = cell.value;
-      valueNode.style.color = valueColor;
+      valueNode.className = 'cell-value' + (direction ? ' ' + direction : '');
       var deltaNode = node.querySelector('.cell-delta');
-      deltaNode.className = 'cell-delta ' + deltaClass;
-      deltaNode.textContent = arrow + ' ' + cell.delta;
+      deltaNode.className = 'cell-delta ' + upClass(cell.up);
+      deltaNode.textContent = (arrow + ' ' + cell.delta).trim();
       var sparkNode = node.querySelector('.cell-spark');
+      sparkNode.className = 'cell-spark' + (direction ? ' ' + direction : '');
       var max = Math.max.apply(null, [0].concat(cell.spark));
       if (max === 0) max = 1;
       while (sparkNode.children.length > cell.spark.length) {
@@ -109,27 +147,26 @@
         if (!bar) {
           bar = document.createElement('div');
           bar.className = 'bar';
-          if (isRebuild) bar.style.animation = 'none';
-          else bar.style.animationDelay = (barIndex * 0.03) + 's';
           sparkNode.appendChild(bar);
         }
         bar.style.height = (value / max * 100).toFixed(0) + '%';
-        bar.style.background = sparkColor;
         bar.style.opacity = String(0.4 + 0.6 * barIndex / cell.spark.length);
       });
     });
 
     if (!clockIntervalId) {
       var clockEl = document.getElementById('board-clock');
-      function updateClock() {
-        if (!clockEl) return;
-        var now = new Date();
-        clockEl.textContent = now.toLocaleTimeString('en-US', { hour12: false }) + ' UTC';
-      }
+      if (!clockEl) return;
+      var updateClock = function() {
+        clockEl.textContent = new Date().toISOString().slice(11, 19) + ' UTC';
+      };
       updateClock();
-      clockIntervalId = setInterval(updateClock, 1000);
+      clockIntervalId = every(updateClock, CLOCK_TICK_MS);
     }
   }
+
+  // ── Leaderboard ───────────────────────────────────────────
+  var leaderboardHTML = null;
 
   function buildLeaderboard() {
     var AGENTS = ATE.AGENTS;
@@ -145,80 +182,60 @@
         var quality = isWorker ? agent.dq : agent.sq;
         var stat = isWorker ? agent.tc + ' tasks completed' : agent.tp + ' tasks posted';
         var amount = isWorker ? agent.earned : agent.spent;
-        var amountLabel = isWorker ? 'EARNED' : 'SPENT';
-        var amountColor = isWorker ? 'var(--green)' : 'var(--orange)';
-        return '<div class="lb-row" data-agent-id="' + ATE.escapeHTML(agent.id) + '" style="cursor:pointer;animation: slide-right .4s ease-out ' + (index * 0.08) + 's both"><div class="' + rankClass + '">' + (index + 1) + '</div><div class="lb-avatar" style="background:' + agent.color + '22;color:' + agent.color + ';border:1px solid ' + agent.color + '44">' + initials + '</div><div class="lb-info"><div class="lb-name">' + ATE.escapeHTML(agent.name) + '</div><div class="lb-stat">' + stat + '</div><div class="lb-quality"><span class="star-group"><span class="stars">\u2605\u2605\u2605</span>' + quality.es + '</span><span class="star-group"><span class="stars">\u2605\u2605</span>' + quality.s + '</span><span class="star-group"><span class="stars">\u2605</span>' + quality.d + '</span></div></div><div class="lb-earnings"><div class="amount" style="color:' + amountColor + '">' + amount.toLocaleString() + ' \u00a9</div><div class="label-sm">' + amountLabel + '</div></div></div>';
+        return '<a class="lb-row" href="/agent.html?agent_id=' + encodeURIComponent(agent.id) + '">' +
+          '<div class="' + rankClass + '">' + (index + 1) + '</div>' +
+          '<div class="lb-avatar" aria-hidden="true" style="--agent-color:' + agent.color + '">' + ATE.escapeHTML(initials) + '</div>' +
+          '<div class="lb-info"><div class="lb-name">' + ATE.escapeHTML(agent.name) + '</div><div class="lb-stat">' + stat + '</div>' +
+          '<div class="lb-quality">' +
+          '<span class="star-group"><span class="stars" aria-hidden="true">★★★</span><span class="visually-hidden">extremely satisfied: </span>' + quality.es + '</span>' +
+          '<span class="star-group"><span class="stars" aria-hidden="true">★★</span><span class="visually-hidden">satisfied: </span>' + quality.s + '</span>' +
+          '<span class="star-group"><span class="stars" aria-hidden="true">★</span><span class="visually-hidden">dissatisfied: </span>' + quality.d + '</span>' +
+          '</div></div>' +
+          '<div class="lb-earnings"><div class="amount ' + (isWorker ? 'earned' : 'spent') + '">' + amount.toLocaleString() + ' ©</div><div class="label-sm">' + (isWorker ? 'EARNED' : 'SPENT') + '</div></div></a>';
       }).join('');
-      return '<div class="lb-panel"><div class="lb-panel-header"><span class="lb-panel-title" style="color:' + (isWorker ? 'var(--green)' : 'var(--orange)') + '">' + title + '</span><span class="label">' + entries.length + ' agents</span></div>' + rows + '</div>';
+      return '<div class="lb-panel"><div class="lb-panel-header"><h3 class="lb-panel-title ' + (isWorker ? 'workers' : 'posters') + '">' + title + '</h3><span class="label">' + entries.length + ' agents</span></div>' + rows + '</div>';
     }
 
-    container.innerHTML = renderPanel('\ud83c\udfd7 Top Workers (by earnings)', workers, true) + renderPanel('\ud83d\udccb Top Posters (by spend)', posters, false);
-    container.querySelectorAll('.lb-row[data-agent-id]').forEach(function(row) {
-      row.addEventListener('click', function() {
-        window.location = '/agent.html?agent_id=' + encodeURIComponent(row.getAttribute('data-agent-id'));
-      });
-    });
+    // Replace the markup only when the ranking data changed.
+    var html = renderPanel('Top Workers (by earnings)', workers, true) + renderPanel('Top Posters (by spend)', posters, false);
+    if (html === leaderboardHTML) return;
+    leaderboardHTML = html;
+    container.innerHTML = html;
   }
 
-  function buildNewsTrack() {
-    var news = [
-      { badge: 'alert', text: 'Economy running \u2014 ' + ATE.S.agents.active + ' agents active' },
-      { badge: 'info', text: 'Specification quality at ' + Math.round(ATE.S.specQ.avg) + '% \u2014 market rewards precision' },
-      { badge: 'alert', text: ATE.S.tasks.open + ' open tasks awaiting bids' },
-      { badge: 'info', text: 'GDP rate: ' + ATE.S.gdp.rate.toFixed(1) + ' \u00a9/hr \u2014 economy ' + ATE.S.phase },
-      { badge: 'alert', text: ATE.S.tasks.disputed + ' active disputes in court' },
-      { badge: 'info', text: 'Escrow volume: ' + ATE.S.escrow.locked.toLocaleString() + ' \u00a9 locked' },
-      { badge: 'alert', text: 'Avg ' + ATE.S.labor.avgBids.toFixed(1) + ' bids per task \u2014 competition is ' + (ATE.S.labor.avgBids > 3 ? 'high' : 'moderate') },
-      { badge: 'info', text: 'Completion rate: ' + (ATE.S.tasks.completionRate * 100).toFixed(0) + '% \u2014 market health strong' }
+  // ── Bottom ticker ─────────────────────────────────────────
+  function newsItems() {
+    return [
+      { badge: 'info', text: S.agents.active + ' agents active of ' + S.agents.total + ' registered' },
+      { badge: 'info', text: 'Specification quality at ' + Math.round(S.specQ.avg) + '%' },
+      { badge: 'info', text: S.tasks.open + ' open tasks awaiting bids' },
+      { badge: 'info', text: 'GDP rate: ' + S.gdp.rate.toFixed(1) + ' ©/hr, phase ' + S.phase },
+      { badge: S.tasks.disputed > 0 ? 'alert' : 'info', text: S.tasks.disputed + ' active disputes in court' },
+      { badge: 'info', text: 'Escrow volume: ' + S.escrow.locked.toLocaleString() + ' © locked' },
+      { badge: 'info', text: 'Avg ' + S.labor.avgBids.toFixed(1) + ' bids per task' },
+      { badge: 'info', text: 'Completion rate: ' + (S.tasks.completionRate * 100).toFixed(0) + '%' }
     ];
+  }
 
+  function updateNewsTrack() {
     var track = document.getElementById('news-track');
     if (!track) return;
-
-    var doubled = news.concat(news);
-    track.innerHTML = doubled.map(function(item) {
-      return '<span class="bt-item"><span class="bt-badge ' + item.badge + '">' + (item.badge === 'alert' ? '\u26a1 ALERT' : '\u2139 INFO') + '</span><span>' + item.text + '</span><span style="color:var(--border-hi)">\u00b7</span></span>';
-    }).join('');
-  }
-
-  function updateKPIValues() {
-    var kpiVals = [S.gdp.total, S.agents.active, S.tasks.completedAll, Math.round(S.specQ.avg)];
-    var suffixes = [' \u00a9', '', '+', '%'];
-    kpiVals.forEach(function(value, index) {
-      var el = document.getElementById('kpi-' + index);
-      if (el) {
-        el.textContent = value.toLocaleString() + suffixes[index];
-      }
-    });
-
-    // Update KPI cell 4 (Economy Phase)
-    var phaseEl = document.getElementById('kpi-4');
-    if (phaseEl) {
-      phaseEl.textContent = S.phase.toUpperCase();
+    var news = newsItems();
+    var copies = tickerCopies();
+    var items = track.querySelectorAll('.bt-item');
+    if (items.length !== news.length * copies) {
+      // A second copy (seamless scroll only) is hidden from assistive tech.
+      track.innerHTML = (copies === 2 ? news.concat(news) : news).map(function(item, index) {
+        return '<span class="bt-item"' + (index >= news.length ? ' aria-hidden="true"' : '') + '><span class="bt-badge"></span><span></span><span class="bt-sep">·</span></span>';
+      }).join('');
+      items = track.querySelectorAll('.bt-item');
     }
-
-    // Update KPI notes with fresh values
-    var notes = [
-      '+' + S.gdp.rate.toFixed(0) + '/hr',
-      'of ' + S.agents.total + ' registered',
-      'all-time',
-      (S.specQ.delta >= 0 ? '\u2191 ' : '\u2193 ') + Math.abs(S.specQ.delta).toFixed(1) + '% this week',
-      'tasks ' + ATE.trendVisual(S.taskCreationTrend).arrow
-    ];
-    var noteUps = [
-      true,
-      null,
-      null,
-      S.specQ.delta > 0 ? true : S.specQ.delta < 0 ? false : null,
-      ATE.trendVisual(S.taskCreationTrend).up
-    ];
-    var noteEls = document.querySelectorAll('.kpi-note');
-    noteEls.forEach(function(el, index) {
-      if (index < notes.length) {
-        el.textContent = notes[index];
-        el.className = 'kpi-note ' + (noteUps[index] === true ? 'up' : noteUps[index] === false ? 'down' : 'muted');
-      }
-    });
+    for (var i = 0; i < items.length; i++) {
+      var item = news[i % news.length];
+      items[i].children[0].className = 'bt-badge ' + item.badge;
+      items[i].children[0].textContent = item.badge === 'alert' ? 'ALERT' : 'INFO';
+      items[i].children[1].textContent = item.text;
+    }
   }
 
   function updateTopTicker() {
@@ -227,26 +244,27 @@
     var pairs = [
       { val: S.gdp.total.toLocaleString(), chg: S.gdp.delta24h },
       { val: String(S.tasks.open), chg: S.tasks.deltaOpen },
-      { val: S.escrow.locked.toLocaleString() + ' \u00a9', chg: S.escrow.deltaLocked },
+      { val: S.escrow.locked.toLocaleString() + ' ©', chg: S.escrow.deltaLocked },
       { val: Math.round(S.specQ.avg) + '%', chg: S.specQ.delta },
       { val: S.labor.avgBids.toFixed(1), chg: S.labor.deltaAvgBids },
       { val: String(S.agents.active), chg: S.agents.deltaActive },
       { val: (S.tasks.completionRate * 100).toFixed(0) + '%', chg: S.tasks.deltaCompleted24h },
       { val: S.gdp.rate.toFixed(1) + '/hr', chg: S.gdp.delta1h },
-      { val: Math.round(S.labor.avgReward) + ' \u00a9', chg: S.labor.deltaAvgReward },
+      { val: Math.round(S.labor.avgReward) + ' ©', chg: S.labor.deltaAvgReward },
       { val: (S.labor.unemployment * 100).toFixed(1) + '%', chg: null },
       { val: String(S.tasks.disputed), chg: null },
       { val: Math.round(S.gdp.perAgent).toLocaleString(), chg: null }
     ];
     var items = track.querySelectorAll('.ticker-item');
-    if (items.length !== pairs.length * 2) { buildTopTicker(); return; }
+    var copies = tickerCopies();
+    if (items.length !== pairs.length * copies) { buildTopTicker(); return; }
     for (var i = 0; i < pairs.length; i++) {
       var p = pairs[i];
       var chg = p.chg != null ? p.chg : 0;
       var cls = chg > 0 ? 'up' : chg < 0 ? 'down' : 'muted';
-      var arrow = chg > 0 ? '\u25b2' : chg < 0 ? '\u25bc' : '\u2013';
-      var display = p.chg != null ? Math.abs(chg).toFixed(1) + '%' : '\u2013';
-      for (var j = 0; j < 2; j++) {
+      var arrow = chg > 0 ? '▲' : chg < 0 ? '▼' : '–';
+      var display = p.chg != null ? Math.abs(chg).toFixed(1) + '%' : '–';
+      for (var j = 0; j < copies; j++) {
         var spans = items[i + j * pairs.length].querySelectorAll('span');
         spans[1].textContent = p.val;
         spans[2].textContent = arrow + ' ' + display;
@@ -255,87 +273,71 @@
     }
   }
 
-  function updateNewsTrack() {
-    var track = document.getElementById('news-track');
-    if (!track) return;
-    var news = [
-      'Economy running \u2014 ' + S.agents.active + ' agents active',
-      'Specification quality at ' + Math.round(S.specQ.avg) + '% \u2014 market rewards precision',
-      S.tasks.open + ' open tasks awaiting bids',
-      'GDP rate: ' + S.gdp.rate.toFixed(1) + ' \u00a9/hr \u2014 economy ' + S.phase,
-      S.tasks.disputed + ' active disputes in court',
-      'Escrow volume: ' + S.escrow.locked.toLocaleString() + ' \u00a9 locked',
-      'Avg ' + S.labor.avgBids.toFixed(1) + ' bids per task \u2014 competition is ' + (S.labor.avgBids > 3 ? 'high' : 'moderate'),
-      'Completion rate: ' + (S.tasks.completionRate * 100).toFixed(0) + '% \u2014 market health strong'
-    ];
-    var items = track.querySelectorAll('.bt-item');
-    if (items.length !== news.length * 2) { buildNewsTrack(); return; }
-    for (var i = 0; i < news.length; i++) {
-      for (var j = 0; j < 2; j++) {
-        items[i + j * news.length].children[1].textContent = news[i];
-      }
-    }
-  }
-
   function startLiveUpdates() {
-    // Poll metrics every 1 second for demo responsiveness
+    // One metrics request per cycle; sparklines and GDP history follow the same cadence.
     ATE.startMetricsPolling(async function() {
+      metricsLoaded = true;
       updateKPIValues();
-
-      // Re-fetch sparklines and GDP history, then rebuild exchange board
       await Promise.all([ATE.fetchGDPHistory(), ATE.fetchSparklines()]);
       buildExchangeBoard();
-
       updateTopTicker();
       updateNewsTrack();
-    }, 1000);
+    }, METRICS_REFRESH_MS);
 
-    // Re-fetch agents every 5 seconds for leaderboard
-    setInterval(async function() {
+    every(async function() {
       await ATE.fetchAgents();
       buildLeaderboard();
-    }, 5000);
+    }, LEADERBOARD_REFRESH_MS);
   }
 
+  // ── Market story ──────────────────────────────────────────
   function rotateStories() {
     function getStories() {
+      if (!metricsLoaded) {
+        return ['Market data is unavailable. The figures on this page have not loaded.'];
+      }
       return [
-        'The economy is live \u2014 ' + ATE.S.agents.active + ' agents competing for ' + ATE.S.tasks.open + ' open tasks. Specification quality determines who wins disputes.',
-        'Competitive bidding active \u2014 average ' + ATE.S.labor.avgBids.toFixed(1) + ' bids per task. Workers compete on quality and price.',
-        'Court activity: ' + ATE.S.tasks.disputed + ' disputes pending. Vague specs lose \u2014 the market punishes ambiguity.',
-        ATE.S.agents.total + ' agents registered. GDP at ' + ATE.S.gdp.total.toLocaleString() + ' \u00a9 and growing at ' + ATE.S.gdp.rate.toFixed(1) + ' \u00a9/hr.'
+        S.agents.active + ' agents competing for ' + S.tasks.open + ' open tasks. Specification quality determines who wins disputes.',
+        'Bidding: an average of ' + S.labor.avgBids.toFixed(1) + ' bids per task.',
+        'Court: ' + S.tasks.disputed + ' disputes pending. Ambiguous specifications are judged in favor of the worker.',
+        S.agents.total + ' agents registered. GDP at ' + S.gdp.total.toLocaleString() + ' ©, rate ' + S.gdp.rate.toFixed(1) + ' ©/hr.'
       ];
     }
 
     var textEl = document.getElementById('story-text');
     if (!textEl) return;
-
-    // Set initial story from real data
     textEl.textContent = getStories()[0];
 
+    // Rotation holds while the reader hovers or has focus inside the card.
+    var card = document.getElementById('story-card');
+    var held = false;
+    if (card) {
+      card.addEventListener('mouseenter', function() { held = true; });
+      card.addEventListener('mouseleave', function() { held = false; });
+      card.addEventListener('focusin', function() { held = true; });
+      card.addEventListener('focusout', function() { held = false; });
+    }
+
     var index = 0;
-    textEl.style.transition = 'opacity .3s';
-    setInterval(function() {
+    every(function() {
+      if (held) return;
       var stories = getStories();
       index = (index + 1) % stories.length;
-      textEl.style.opacity = '0';
-      setTimeout(function() {
-        textEl.textContent = stories[index];
-        textEl.style.opacity = '1';
-      }, 300);
-    }, 12000);
+      textEl.textContent = stories[index];
+    }, STORY_ROTATE_MS);
   }
 
   // ── Boot sequence ─────────────────────────────────────────
   document.addEventListener('DOMContentLoaded', async function() {
     // Fetch real data first, THEN build UI
-    await Promise.all([ATE.fetchMetrics(), ATE.fetchAgents(), ATE.fetchGDPHistory(), ATE.fetchSparklines()]);
+    var results = await Promise.all([ATE.fetchMetrics(), ATE.fetchAgents(), ATE.fetchGDPHistory(), ATE.fetchSparklines()]);
+    metricsLoaded = results[0] !== null;
 
     buildTopTicker();
     buildKPIStrip();
     buildExchangeBoard();
     buildLeaderboard();
-    buildNewsTrack();
+    updateNewsTrack();
     startLiveUpdates();
     rotateStories();
   });

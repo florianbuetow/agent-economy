@@ -56,13 +56,13 @@
 
     return '<div class="card">' +
       '<div class="card-header">' +
-        '<span class="card-label">🏆 Agent Leaderboard</span>' +
+        '<h1 class="card-label"><span aria-hidden="true">🏆</span> Agent Leaderboard</h1>' +
         '<div class="lb-toolbar">' +
-          '<span class="label">Sort by</span>' +
+          '<label class="label" for="lb-sort">Sort by</label>' +
           '<select id="lb-sort">' + options + '</select>' +
         '</div>' +
       '</div>' +
-      '<div class="card-body" style="padding:0" id="lb-rows"></div>' +
+      '<div class="card-body flush" id="lb-rows"></div>' +
     '</div>';
   }
 
@@ -76,7 +76,7 @@
       var rankClass = index === 0 ? 'lb-rank top' : 'lb-rank';
       return '<a class="lb-row" href="/agent.html?agent_id=' + encodeURIComponent(agent.agent_id) + '">' +
         '<div class="' + rankClass + '">' + (index + 1) + '</div>' +
-        '<div class="lb-avatar" style="background:' + color + '22;color:' + color + ';border:1px solid ' + color + '44">' + initials(agent.name) + '</div>' +
+        '<div class="lb-avatar" aria-hidden="true" style="background:' + color + '22;color:' + color + ';border:1px solid ' + color + '44">' + initials(agent.name) + '</div>' +
         '<div class="lb-info">' +
           '<div class="lb-name">' + ATE.escapeHTML(agent.name) + '</div>' +
           '<div class="lb-stat">' + agent.stats.tasks_posted + ' posted · ' + agent.stats.tasks_completed_as_worker + ' completed</div>' +
@@ -159,14 +159,16 @@
     var pctEs = total > 0 ? (quality.extremely_satisfied / total * 100) : 0;
     var pctS = total > 0 ? (quality.satisfied / total * 100) : 0;
     var pctD = total > 0 ? (quality.dissatisfied / total * 100) : 0;
+    var spoken = quality.extremely_satisfied + ' extremely satisfied, ' + quality.satisfied + ' satisfied, ' + quality.dissatisfied + ' dissatisfied';
+    // The coloured bar repeats the counts beside it; the counts carry the full wording for assistive tech.
     return '<div class="quality-row">' +
       '<div class="quality-label">' + label + '</div>' +
-      '<div class="quality-bar">' +
+      '<div class="quality-bar" aria-hidden="true">' +
         '<div class="seg-es" style="width:' + pctEs + '%"></div>' +
         '<div class="seg-s" style="width:' + pctS + '%"></div>' +
         '<div class="seg-d" style="width:' + pctD + '%"></div>' +
       '</div>' +
-      '<div class="quality-counts">' + quality.extremely_satisfied + ' es · ' + quality.satisfied + ' s · ' + quality.dissatisfied + ' d</div>' +
+      '<div class="quality-counts" title="' + spoken + '"><span aria-hidden="true">' + quality.extremely_satisfied + ' es · ' + quality.satisfied + ' s · ' + quality.dissatisfied + ' d</span><span class="visually-hidden">' + spoken + '</span></div>' +
     '</div>';
   }
 
@@ -178,7 +180,7 @@
       var badge = ATE.TASK_STATUS_BADGE[t.status] || { text: t.status.toUpperCase(), cls: 'status-open' };
       return '<a class="list-row" href="/task.html?task_id=' + encodeURIComponent(t.task_id) + '">' +
         '<span class="status-badge ' + badge.cls + '">' + badge.text + '</span>' +
-        '<span class="lr-title">' + ATE.escapeHTML(t.title) + '</span>' +
+        '<span class="lr-title" title="' + ATE.escapeHTML(t.title) + '">' + ATE.escapeHTML(t.title) + '</span>' +
         '<span class="lr-meta">' + t.reward + ' ©</span>' +
       '</a>';
     }).join('');
@@ -195,9 +197,9 @@
       (loaded > 0 ? 'Could not load more jobs. Loaded jobs remain available.' : 'Job history unavailable.') +
       '</div><button class="load-more" id="retry-' + role + '" type="button">Retry</button>' : '';
     return '<div class="card task-history-card" id="' + role + '-history">' +
-      '<div class="card-header"><span class="card-label">' + title + '</span>' +
+      '<div class="card-header"><h2 class="card-label">' + title + '</h2>' +
       '<span class="task-count">' + count + '</span></div>' +
-      '<div class="card-body task-list" id="' + role + '-tasks" style="padding:0">' +
+      '<div class="card-body flush task-list" id="' + role + '-tasks">' +
         taskList +
       '</div>' +
       error +
@@ -209,13 +211,14 @@
     if (!feedback.length) {
       return '<div class="lb-empty">No visible feedback yet.</div>';
     }
-    var ratingColor = { extremely_satisfied: 'var(--green)', satisfied: 'var(--yellow)', dissatisfied: 'var(--red)' };
+    var knownRatings = { extremely_satisfied: true, satisfied: true, dissatisfied: true };
     return feedback.map(function(fb) {
-      var color = ratingColor[fb.rating] || 'var(--text-dim)';
+      var ratingClass = knownRatings[fb.rating] === true ? ' ' + fb.rating : ' dim';
+      var comment = ATE.escapeHTML(fb.comment || '');
       return '<div class="feedback-row">' +
         '<a class="feedback-from" href="/agent.html?agent_id=' + encodeURIComponent(fb.from_agent_id) + '">' + ATE.escapeHTML(fb.from_agent_name) + '</a>' +
-        '<span class="feedback-rating" style="color:' + color + '">' + ATE.escapeHTML(fb.category.replace('_', ' ')) + ': ' + ATE.escapeHTML(fb.rating.replace('_', ' ')) + '</span>' +
-        '<span class="feedback-comment">' + ATE.escapeHTML(fb.comment || '') + '</span>' +
+        '<span class="feedback-rating' + ratingClass + '">' + ATE.escapeHTML(fb.category.replace('_', ' ')) + ': ' + ATE.escapeHTML(fb.rating.replace('_', ' ')) + '</span>' +
+        '<span class="feedback-comment"' + (comment ? ' title="' + comment + '"' : '') + '>' + comment + '</span>' +
         (fb.task_id ? '<a class="feedback-task" href="/task.html?task_id=' + encodeURIComponent(fb.task_id) + '">' +
           ATE.escapeHTML('Task ' + String(fb.task_id).slice(0, 12)) + '</a>' : '') +
       '</div>';
@@ -267,10 +270,11 @@
         ? '<a href="/agent.html?agent_id=' + encodeURIComponent(ev.agent_id) + '">' + ATE.escapeHTML(ev.agent_id) + '</a> · '
         : '';
       var role = ev.role ? ev.role.toLowerCase() : '';
+      var fullText = (ev.agent_id ? ev.agent_id + ' · ' : '') + ev.summary + (ev.task_id ? ' ' + (ev.task_title || ev.task_id) : '');
       return '<div class="act-row" data-event-id="' + Number(ev.event_id) + '">' +
         '<span class="act-badge badge-' + ATE.escapeHTML(type.toLowerCase()) + '">' + ATE.escapeHTML(type) + '</span>' +
         '<span class="act-role">' + ATE.escapeHTML(role) + '</span>' +
-        '<span class="act-text">' + actor + ATE.escapeHTML(ev.summary) + task + '</span>' +
+        '<span class="act-text" title="' + ATE.escapeHTML(fullText) + '">' + actor + ATE.escapeHTML(ev.summary) + task + '</span>' +
         '<span class="act-time">' + ATE.timeAgo(Date.now() - new Date(ev.timestamp).getTime()) + '</span>' +
       '</div>';
     }).join('');
@@ -289,12 +293,12 @@
         (feed.error ? '<div class="lb-empty" role="status">Could not load more activity.</div><button class="load-more" id="retry-feed" type="button">Retry</button>' : '') +
         (feed.has_more && !feed.error ? '<button class="load-more" id="load-more-feed" type="button">Load more activity</button>' : '');
     return '<div class="card" id="activity-card">' +
-      '<div class="card-header"><span class="card-label">Activity</span>' +
+      '<div class="card-header"><h2 class="card-label">Activity</h2>' +
       '<div class="act-toolbar">' +
         '<select id="feed-role" aria-label="Filter activity by role">' + roleOptions + '</select>' +
         '<select id="feed-type" aria-label="Filter activity by type">' + typeOptions + '</select>' +
       '</div></div>' +
-      '<div class="card-body" id="activity-body" style="padding:0">' + body + '</div>' +
+      '<div class="card-body flush" id="activity-body">' + body + '</div>' +
     '</div>';
   }
 
@@ -306,9 +310,9 @@
     return '<a class="back-link" id="back-to-leaderboard" href="/agent.html">← Back to Leaderboard</a>' +
       '<div class="card">' +
         '<div class="profile-header">' +
-          '<div class="profile-avatar" style="background:' + color + '22;color:' + color + ';border:1px solid ' + color + '44">' + initials(profile.name) + '</div>' +
+          '<div class="profile-avatar" aria-hidden="true" style="background:' + color + '22;color:' + color + ';border:1px solid ' + color + '44">' + initials(profile.name) + '</div>' +
           '<div>' +
-            '<div class="profile-name">' + ATE.escapeHTML(profile.name) + '</div>' +
+            '<h1 class="profile-name">' + ATE.escapeHTML(profile.name) + '</h1>' +
             '<div class="profile-meta">' + ATE.escapeHTML(profile.agent_id) + ' · registered ' + ATE.timeAgo(new Date(profile.registered_at).getTime()) + '</div>' +
           '</div>' +
           '<div class="profile-balance"><div class="amount">' + profile.balance.toLocaleString() + ' ©</div><div class="label-sm">Balance</div></div>' +
@@ -316,12 +320,12 @@
         '<div class="stat-grid">' +
           '<div class="stat-cell"><div class="stat-value">' + stats.tasks_posted + '</div><div class="stat-label">Posted</div></div>' +
           '<div class="stat-cell"><div class="stat-value">' + stats.tasks_completed_as_worker + '</div><div class="stat-label">Completed</div></div>' +
-          '<div class="stat-cell"><div class="stat-value" style="color:var(--green)">' + stats.total_earned.toLocaleString() + '</div><div class="stat-label">Earned</div></div>' +
-          '<div class="stat-cell"><div class="stat-value" style="color:var(--orange)">' + stats.total_spent.toLocaleString() + '</div><div class="stat-label">Spent</div></div>' +
+          '<div class="stat-cell"><div class="stat-value earned">' + stats.total_earned.toLocaleString() + '</div><div class="stat-label">Earned</div></div>' +
+          '<div class="stat-cell"><div class="stat-value spent">' + stats.total_spent.toLocaleString() + '</div><div class="stat-label">Spent</div></div>' +
         '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<div class="card-header"><span class="card-label">📈 Earnings</span></div>' +
+        '<div class="card-header"><h2 class="card-label"><span aria-hidden="true">📈</span> Earnings</h2></div>' +
         '<div class="card-body">' +
           '<div class="earnings-figures">' +
             '<div class="earnings-figure"><div class="amount">' + (earnings ? earnings.total_earned.toLocaleString() : 0) + ' ©</div><div class="label-sm">All-time</div></div>' +
@@ -329,11 +333,12 @@
             '<div class="earnings-figure"><div class="amount">' + (earnings ? earnings.avg_per_task.toLocaleString() : 0) + ' ©</div><div class="label-sm">Avg/task</div></div>' +
             '<div class="earnings-figure"><div class="amount">' + (earnings ? earnings.tasks_approved : 0) + '</div><div class="label-sm">Tasks approved</div></div>' +
           '</div>' +
-          ATE.renderSparkSVG(earningsPoints, 600, 64, true) +
+          // The chart repeats the figures above it, so it is hidden from assistive tech.
+          '<div aria-hidden="true">' + ATE.renderSparkSVG(earningsPoints, 600, 64, true) + '</div>' +
         '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<div class="card-header"><span class="card-label">⭐ Satisfaction</span></div>' +
+        '<div class="card-header"><h2 class="card-label"><span aria-hidden="true">⭐</span> Satisfaction</h2></div>' +
         '<div class="card-body">' +
           renderQualityRow('Spec Quality', stats.spec_quality) +
           renderQualityRow('Delivery Quality', stats.delivery_quality) +
@@ -343,8 +348,8 @@
       renderTaskSection('worked', worked) +
       renderActivityCard(feed) +
       '<div class="card">' +
-        '<div class="card-header"><span class="card-label">Recent Feedback</span></div>' +
-        '<div class="card-body" style="padding:0">' + renderRecentFeedback(profile.recent_feedback) + '</div>' +
+        '<div class="card-header"><h2 class="card-label">Recent Feedback</h2></div>' +
+        '<div class="card-body flush">' + renderRecentFeedback(profile.recent_feedback) + '</div>' +
       '</div>';
   }
 
@@ -353,12 +358,14 @@
     var profile = await fetchProfile(agentId);
 
     if (profile && profile.loadError) {
-      content.innerHTML = '<div class="lb-empty" role="alert">Agent profile could not be loaded. ' +
+      content.innerHTML = '<h1 class="visually-hidden">Agent profile</h1>' +
+        '<div class="lb-empty" role="alert">Agent profile could not be loaded. ' +
         '<a class="back-link" href="/agent.html?agent_id=' + encodeURIComponent(agentId) + '">Reload profile</a></div>';
       return;
     }
     if (!profile) {
       content.innerHTML = '<a class="back-link" id="back-to-leaderboard" href="/agent.html">← Back to Leaderboard</a>' +
+        '<h1 class="visually-hidden">Agent profile</h1>' +
         '<div class="card"><div class="card-body lb-empty" role="status">Agent not found.</div></div>';
       return;
     }

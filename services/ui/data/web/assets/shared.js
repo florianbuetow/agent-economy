@@ -34,6 +34,11 @@
       .replace(/'/g, '&#39;');
   }
 
+  function prefersReducedMotion() {
+    return typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
   function bindStaticActions() {
     document.querySelectorAll('[data-nav]').forEach(function(element) {
       if (element.tagName === 'A' && element.hasAttribute('href')) return;
@@ -44,7 +49,7 @@
     document.querySelectorAll('[data-scroll-target]').forEach(function(element) {
       element.addEventListener('click', function() {
         var target = document.getElementById(element.getAttribute('data-scroll-target'));
-        if (target) target.scrollIntoView({ behavior: 'smooth' });
+        if (target) target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       });
     });
   }
@@ -102,9 +107,13 @@
     return fetch(target.href, requestOptions);
   }
 
-  function renderSparkSVG(data, w, h, fill) {
+  // Sparklines are decorative next to the figure they accompany, so they are
+  // hidden from assistive technology unless the caller passes a label.
+  function renderSparkSVG(data, w, h, fill, label) {
+    var a11y = label ? ' role="img" aria-label="' + escapeHTML(label) + '"' : ' aria-hidden="true"';
+    var open = '<svg class="sparkline"' + a11y + ' width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">';
     if (!data || data.length < 2) {
-      return '<svg class="sparkline" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '"></svg>';
+      return open + '</svg>';
     }
     const max = Math.max(...data);
     const min = Math.min(...data);
@@ -116,10 +125,14 @@
     });
     const polyline = points.join(' ');
     const fillPoly = fill ? '<polygon points="0,' + h + ' ' + polyline + ' ' + w + ',' + h + '" fill="var(--green-fill)" />' : '';
-    return '<svg class="sparkline" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' + fillPoly + '<polyline points="' + polyline + '" fill="none" stroke="var(--green)" stroke-width="1.2" /></svg>';
+    return open + fillPoly + '<polyline points="' + polyline + '" fill="none" stroke="var(--green)" stroke-width="1.2" /></svg>';
   }
 
   function animateCounter(el, from, to, duration, suffix) {
+    if (prefersReducedMotion()) {
+      el.textContent = to.toLocaleString() + suffix;
+      return;
+    }
     var start = performance.now();
     el.classList.add('counting');
 
@@ -453,11 +466,33 @@
   }
 
   /**
+   * setInterval that does no work in a background tab. Ticks are skipped while
+   * the document is hidden; if any were skipped, fn runs once as soon as the
+   * tab is visible again. Returns the interval ID (call clearInterval() to stop).
+   */
+  function setVisibleInterval(fn, intervalMs) {
+    var skipped = false;
+    var id = setInterval(function() {
+      if (document.hidden) {
+        skipped = true;
+        return;
+      }
+      fn();
+    }, intervalMs);
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden || !skipped) return;
+      skipped = false;
+      fn();
+    });
+    return id;
+  }
+
+  /**
    * Periodically re-fetch metrics and call onUpdate callback.
    * Returns interval ID (call clearInterval() to stop).
    */
   function startMetricsPolling(onUpdate, intervalMs) {
-    return setInterval(async function() {
+    return setVisibleInterval(async function() {
       var result = await fetchMetrics();
       if (result !== null && typeof onUpdate === 'function') {
         onUpdate(S);
@@ -482,7 +517,8 @@
       { sym: 'GDP/AGENT', val: Math.round(S.gdp.perAgent).toLocaleString(), chg: null }
     ];
 
-    var items = pairs.concat(pairs);
+    // The scrolling loop needs the items twice; a static strip (reduced motion) needs them once.
+    var items = prefersReducedMotion() ? pairs : pairs.concat(pairs);
     trackEl.innerHTML = items.map(function(item) {
       var chg = item.chg != null ? item.chg : 0;
       var cls = chg > 0 ? 'up' : chg < 0 ? 'down' : 'muted';
@@ -521,7 +557,7 @@
 
     items.push({ sym: 'AGENTS/REG', val: String(S.agents.total), chg: S.agents.active + ' active', up: null, href: '/agent.html' });
 
-    var doubled = items.concat(items);
+    var doubled = prefersReducedMotion() ? items : items.concat(items);
     trackEl.innerHTML = doubled.map(function(item) {
       if (item.alert) {
         var color = item.alert === 'alert' ? 'var(--amber)' : 'var(--cyan)';
@@ -559,6 +595,7 @@
     connectSSE: connectSSE,
     mapEventToFeed: mapEventToFeed,
     startMetricsPolling: startMetricsPolling,
+    setVisibleInterval: setVisibleInterval,
     // Ticker builders
     buildTopTicker: buildTopTicker,
     buildBottomTicker: buildBottomTicker

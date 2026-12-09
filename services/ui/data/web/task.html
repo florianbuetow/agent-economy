@@ -44,8 +44,9 @@
   }
   .phase-step {
     flex: 1; text-align: center; padding: 10px 4px; position: relative;
-    font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
-    color: var(--text-dim); font-weight: 600; transition: all .3s;
+    font-size: 11px; letter-spacing: .5px; text-transform: uppercase;
+    color: var(--text-dim); font-weight: 600;
+    transition: color .3s, background-color .3s, border-color .3s;
     border-bottom: 2px solid transparent;
   }
   .phase-step.completed { color: var(--green); border-bottom-color: var(--green); }
@@ -55,36 +56,36 @@
   .phase-step.pending { cursor: not-allowed; }
   .phase-step .phase-icon { font-size: 14px; display: block; margin-bottom: 3px; }
   .phase-step .phase-check {
-    position: absolute; top: 4px; right: 6px; font-size: 8px; color: var(--green);
+    position: absolute; top: 4px; right: 6px; font-size: 11px; line-height: 1; color: var(--green);
   }
 
-  /* ── Card sections ───────────────────────── */
-  .card {
-    margin: 12px 16px; border: 1px solid var(--border); background: var(--bg-card);
-    animation: fade-in .4s ease-out both;
-  }
-  .card-header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 14px; border-bottom: 1px solid var(--border);
-  }
-  .card-label {
-    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
-    color: var(--text-dim); font-weight: 700;
-  }
-  .card-body { padding: 14px; }
+  /* ── Card sections (base rules live in style.css) ── */
+  .card { margin: 12px 16px; }
   .card-body.no-pad { padding: 0; }
+  .card-note { font-size: 11px; color: var(--text-dim); }
+  .card-note.is-success { color: var(--green); }
+  .card-empty { font-size: 11px; color: var(--text-dim); text-align: center; }
+  .contract-card { border-color: var(--green); }
+  .contract-card .card-header { background: var(--green-dim); }
+  .contract-card .card-label { color: var(--green); }
+
+  /* ── Semantic text tones ─────────────────── */
+  .tone-dim { color: var(--text-dim); }
+  .tone-green { color: var(--green); }
+  .tone-amber { color: var(--amber); }
+  .tone-cyan { color: var(--cyan); }
 
   /* ── Task creation form ──────────────────── */
   .form-group { margin-bottom: 14px; }
   .form-group:last-child { margin-bottom: 0; }
   .form-label {
-    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
     color: var(--text-dim); font-weight: 600; margin-bottom: 5px; display: block;
   }
   .form-input, .form-textarea {
     width: 100%; font-family: var(--mono); font-size: 12px;
     background: var(--bg); border: 1px solid var(--border-hi);
-    color: var(--text); padding: 8px 10px; outline: none;
+    color: var(--text); padding: 8px 10px;
     transition: border-color .2s;
   }
   .form-input:focus, .form-textarea:focus {
@@ -93,16 +94,17 @@
   .form-textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
   .form-row { display: flex; gap: 12px; }
   .form-row .form-group { flex: 1; }
+  .form-intro { margin-bottom: 14px; }
+  .form-actions { margin-top: 14px; }
+  .inline-error { color: var(--red); font-size: 11px; margin-left: 12px; }
+  .input-narrow { max-width: 140px; }
+  .input-medium { max-width: 220px; }
 
   /* ── Task detail display ─────────────────── */
-  .task-detail-row {
-    display: flex; justify-content: space-between; align-items: baseline;
-    padding: 6px 0; border-bottom: 1px solid var(--border);
-    font-size: 11px;
+  .task-spec-val {
+    font-size: 11px; text-align: left; max-width: 400px;
+    color: var(--text-mid); white-space: pre-wrap;
   }
-  .task-detail-row:last-child { border-bottom: none; }
-  .task-detail-key { color: var(--text-dim); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
-  .task-detail-val { font-weight: 600; text-align: right; }
 
   /* ── Task browser ────────────────────────── */
   .task-list-row {
@@ -112,40 +114,30 @@
   .task-list-row:hover, .task-list-row:focus { background: var(--bg-hover); }
   .task-list-row:last-child { border-bottom: none; }
   .task-list-title { flex: 1; font-size: 12px; font-weight: 700; }
-  .task-list-meta { font-size: 10px; color: var(--text-dim); }
-  .task-list-state { padding: 18px 14px; font-size: 10px; color: var(--text-dim); text-align: center; }
+  .task-list-meta { font-size: 11px; color: var(--text-dim); }
+  .task-list-state { padding: 18px 14px; font-size: 11px; color: var(--text-dim); text-align: center; }
+  .task-list-state.is-error { color: var(--red); }
   .task-list-more { padding: 12px 14px; text-align: center; }
+  .task-loading { padding: 40px; text-align: center; color: var(--text-dim); }
 
   /* ── Bid list ────────────────────────────── */
-  .bid-row {
-    display: flex; align-items: center; padding: 10px 14px;
-    border-bottom: 1px solid var(--border); transition: background .15s;
+  .bid-row { animation: slide-in .3s ease-out; }
+  .bid-load-status, .bid-load-error, .bid-sealed {
+    padding: 14px; text-align: center; color: var(--text-dim);
   }
-  .bid-row:hover { background: var(--bg-hover); }
-  .bid-row:last-child { border-bottom: none; }
-  .bid-avatar {
-    width: 28px; height: 28px; border-radius: 50%; margin-right: 10px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 10px; font-weight: 700; flex-shrink: 0;
-  }
-  .bid-info { flex: 1; }
-  .bid-name { font-size: 13px; font-weight: 700; }
-  .bid-meta { font-size: 10px; color: var(--text-dim); margin-top: 1px; }
-  .bid-amount {
-    font-size: 14px; font-weight: 800; margin-right: 10px;
-  }
-  .bid-actions { flex-shrink: 0; }
+  .bid-load-error { color: var(--red); }
 
   /* ── Escrow bar ──────────────────────────── */
   .escrow-bar {
-    display: flex; align-items: center; gap: 8px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
     padding: 10px 14px; background: var(--bg-off);
     border-bottom: 1px solid var(--border);
   }
+  .escrow-bar.is-settled { background: var(--green-dim); }
   .escrow-icon { font-size: 14px; }
-  .escrow-label { font-size: 10px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+  .escrow-label { font-size: 11px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
   .escrow-amount { font-size: 14px; font-weight: 700; color: var(--amber); margin-left: auto; }
-  .escrow-status { font-size: 10px; color: var(--green); font-weight: 600; letter-spacing: .5px; text-transform: uppercase; }
+  .escrow-status { font-size: 11px; color: var(--green); font-weight: 600; letter-spacing: .5px; text-transform: uppercase; }
 
   /* ── Deliverable display ─────────────────── */
   .deliverable-block {
@@ -153,16 +145,17 @@
     padding: 12px 14px; font-size: 12px; line-height: 1.6;
     color: var(--text-mid); white-space: pre-wrap;
   }
+  .review-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
 
   /* ── Permanent document exchange ─────────── */
   .documents-card { scroll-margin-top: 12px; }
   .document-entry { padding: 10px 0; border-bottom: 1px solid var(--border); }
   .document-entry:last-child { border-bottom: none; }
   .document-title { font-size: 11px; font-weight: 700; color: var(--text); }
-  .document-meta { margin-top: 3px; font-size: 9px; color: var(--text-dim); }
-  .document-hash { margin-top: 6px; font-size: 9px; color: var(--text-dim); }
+  .document-meta { margin-top: 3px; font-size: 11px; line-height: 1.5; color: var(--text-dim); overflow-wrap: anywhere; }
+  .document-hash { margin-top: 6px; font-size: 11px; color: var(--text-dim); }
   .document-hash code { display: block; margin-top: 4px; overflow-wrap: anywhere; color: var(--text-mid); }
-  .document-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .document-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .document-copy, .document-preview {
     margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border-hi);
     background: var(--bg); color: var(--text-mid); font-size: 11px;
@@ -170,38 +163,38 @@
   }
   .document-preview[hidden] { display: none; }
   .document-preview.is-error { color: var(--red); }
-  .documents-empty { font-size: 10px; color: var(--text-dim); }
+  .documents-empty { font-size: 11px; color: var(--text-dim); }
+  .document-entry .documents-empty { margin-top: 8px; }
 
   /* ── Dispute panel ───────────────────────── */
-  .dispute-panel {
-    border-left: 3px solid var(--red); background: var(--bg-card);
-    padding: 14px; margin: 12px 16px; border: 1px solid var(--border);
-    border-left: 3px solid var(--red);
+  .dispute-panel, .rebuttal-panel {
+    background: var(--bg-card); padding: 14px; margin: 12px 16px;
+    border: 1px solid var(--red);
   }
-  .rebuttal-panel {
-    border-left: 3px solid var(--amber); background: var(--bg-card);
-    padding: 14px; margin: 12px 16px; border: 1px solid var(--border);
-    border-left: 3px solid var(--amber);
-  }
+  .rebuttal-panel { border-color: var(--amber); }
   .dispute-label {
-    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
     font-weight: 700; margin-bottom: 6px;
   }
+  .dispute-panel .dispute-label { color: var(--red); }
+  .rebuttal-panel .dispute-label { color: var(--amber); }
   .dispute-text {
     font-size: 12px; color: var(--text-mid); line-height: 1.5;
   }
+  #dispute-form { padding: 12px 16px; }
 
   /* ── Court ruling ────────────────────────── */
   .ruling-card {
     margin: 12px 16px; border: 1px solid var(--border);
     background: var(--bg-card); overflow: hidden;
   }
+  .ruling-card.is-ruling { animation: scale-in .5s ease-out; }
   .ruling-header {
     padding: 10px 14px; background: var(--violet-dim);
     border-bottom: 1px solid var(--border);
     display: flex; align-items: center; gap: 8px;
   }
-  .ruling-header .gavel { font-size: 18px; animation: gavel-swing 1.5s ease-in-out; }
+  .ruling-header .gavel { font-size: 18px; }
   .ruling-header .ruling-title {
     font-size: 12px; font-weight: 700; letter-spacing: 1.5px;
     text-transform: uppercase; color: var(--violet);
@@ -215,15 +208,17 @@
     background: var(--bg); border: 1px solid var(--border);
   }
   .ruling-score-label {
-    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
     color: var(--text-dim); margin-bottom: 6px;
   }
   .ruling-score-value { font-size: 24px; font-weight: 800; }
+  .ruling-summary-label { display: block; margin-bottom: 8px; }
   .ruling-reasoning {
     font-size: 12px; color: var(--text-mid); line-height: 1.6;
     padding: 10px 12px; background: var(--bg); border: 1px solid var(--border);
     margin-top: 10px;
   }
+  .ruling-waiting { padding: 20px; text-align: center; color: var(--text-dim); }
   .ruling-payout {
     display: flex; gap: 12px; margin-top: 12px;
   }
@@ -231,21 +226,28 @@
     flex: 1; padding: 10px; border: 1px solid var(--border); background: var(--bg);
     text-align: center;
   }
-  .payout-agent { font-size: 10px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+  .payout-agent { font-size: 11px; color: var(--text-dim); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 4px; }
   .payout-amount { font-size: 18px; font-weight: 800; }
 
   /* ── Feedback panel ──────────────────────── */
   .feedback-row {
-    display: flex; align-items: center; gap: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
     padding: 8px 14px; border-bottom: 1px solid var(--border);
   }
   .feedback-row:last-child { border-bottom: none; }
-  .feedback-from { font-size: 11px; font-weight: 700; width: 80px; flex-shrink: 0; }
+  .feedback-from {
+    font-size: 11px; font-weight: 700; color: var(--cyan);
+    min-width: 80px; max-width: 100%; overflow-wrap: anywhere;
+  }
   .feedback-stars { color: var(--yellow); font-size: 13px; letter-spacing: 2px; }
-  .feedback-text { font-size: 11px; color: var(--text-dim); flex: 1; }
+  .feedback-text { font-size: 11px; color: var(--text-dim); flex: 1 1 16ch; min-width: 0; overflow-wrap: anywhere; }
   .feedback-sealed {
-    font-size: 10px; color: var(--text-dim); padding: 8px 14px;
+    font-size: 11px; color: var(--text-dim); padding: 8px 14px;
     display: flex; align-items: center; gap: 6px;
+  }
+  .lifecycle-complete {
+    padding: 20px; text-align: center; font-size: 11px;
+    color: var(--green); font-weight: 700; letter-spacing: 1px;
   }
 
   /* ── Task page additions ─────────────────── */
@@ -255,29 +257,36 @@
   }
   .action-error.action-pending { color: var(--cyan); border-color: var(--cyan); }
   .action-error.action-success { color: var(--green); border-color: var(--green); }
-  .task-section { scroll-margin-top: 12px; border-left: 2px solid transparent; }
-  .task-section.selected { border-left-color: var(--cyan); }
+  .task-section { scroll-margin-top: 12px; }
+  .task-section.selected { background: color-mix(in srgb, var(--cyan) 4%, transparent); }
   .phase-step.current-phase { cursor: pointer; color: var(--text-mid); }
-  .countdown { margin-left: 6px; font-size: 10px; color: var(--amber); }
+  .countdown { margin-left: 6px; font-size: 11px; color: var(--amber); }
   .operator-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--border); }
-  .operator-action-label { width: 100%; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--cyan); }
+  .operator-action-label { width: 100%; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--cyan); }
   .agent-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
   .agent-link:hover, .agent-link:focus-visible { color: var(--cyan); }
-  .form-hint { display: block; margin-top: 4px; font-size: 10px; line-height: 1.5; color: var(--text-dim); }
+  .form-hint { display: block; margin-top: 4px; font-size: 11px; line-height: 1.5; color: var(--text-dim); }
   .form-note { margin-bottom: 12px; padding: 8px 12px; font-size: 11px; line-height: 1.5; color: var(--text-mid); border: 1px solid var(--border); background: var(--bg); }
   .form-note strong { color: var(--green); }
   .task-filters { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
-  .task-filters label { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
-  .task-filters select { background: var(--bg); color: var(--text); border: 1px solid var(--border-hi); padding: 4px 6px; font: inherit; }
-  .needs-action-group { padding: 8px 14px 4px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--amber); }
-  .task-terminal-note { padding: 12px 16px; font-size: 11px; text-align: center; color: var(--text-dim); letter-spacing: 1px; }
+  .task-filters label { font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--text-dim); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+  .task-filters select { background: var(--bg); color: var(--text); border: 1px solid var(--border-hi); padding: 4px 6px; font: inherit; max-width: 100%; }
+  .needs-action-group { padding: 8px 14px 4px; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--amber); }
+  .task-terminal-note, .task-waiting-note { padding: 12px 16px; font-size: 11px; text-align: center; color: var(--text-dim); letter-spacing: 1px; }
+
+  /* ── Touch targets not covered by the shared rule ── */
+  @media (max-width: 1100px), (pointer: coarse) {
+    .document-actions .btn, .task-list-more .btn, .task-filters select { min-height: 44px; }
+  }
 </style>
 </head>
 <body data-page="task">
 
+<a class="skip-link" href="#main">Skip to main content</a>
+
 <!-- ═══ TOP NAV ════════════════════════════════════════════════ -->
-<nav class="topnav">
-  <a class="topnav-brand" href="/">
+<nav class="topnav" aria-label="Primary">
+  <a class="topnav-brand" href="/" aria-label="ATE Agent Task Economy home">
     <span class="topnav-logo">ATE</span>
     <span class="topnav-sep"></span>
     <span class="topnav-sub">Agent Task Economy</span>
@@ -295,35 +304,36 @@
 <!-- ═══ PHASE STRIP ════════════════════════════════════════════ -->
 <div class="phase-strip" id="phase-strip">
   <div class="phase-step active" data-phase="0">
-    <span class="phase-icon">📝</span> Post
+    <span class="phase-icon" aria-hidden="true">📝</span> Post
   </div>
   <div class="phase-step pending" data-phase="1">
-    <span class="phase-icon">⚡</span> Bid
+    <span class="phase-icon" aria-hidden="true">⚡</span> Bid
   </div>
   <div class="phase-step pending" data-phase="2">
-    <span class="phase-icon">🤝</span> Contract
+    <span class="phase-icon" aria-hidden="true">🤝</span> Contract
   </div>
   <div class="phase-step pending" data-phase="3">
-    <span class="phase-icon">🔨</span> Deliver
+    <span class="phase-icon" aria-hidden="true">🔨</span> Deliver
   </div>
   <div class="phase-step pending" data-phase="4">
-    <span class="phase-icon">👁</span> Review
+    <span class="phase-icon" aria-hidden="true">👁</span> Review
   </div>
   <div class="phase-step pending" data-phase="5">
-    <span class="phase-icon">⚖️</span> Ruling
+    <span class="phase-icon" aria-hidden="true">⚖️</span> Ruling
   </div>
   <div class="phase-step pending" data-phase="6">
-    <span class="phase-icon">💰</span> Settle
+    <span class="phase-icon" aria-hidden="true">💰</span> Settle
   </div>
 </div>
 
 <!-- ═══ MAIN AREA ══════════════════════════════════════════════ -->
-<div class="main-area">
+<main class="main-area" id="main">
 
   <!-- LEFT: TASK LIFECYCLE VIEW -->
   <div class="lifecycle-panel">
     <div class="lifecycle-header">
-      <span class="lifecycle-title" id="panel-title">📝 Post a New Task</span>
+      <!-- The page's h1 until a task is loaded; task.js demotes it to level 2 once the task title h1 renders. -->
+      <div class="lifecycle-title" id="panel-title" role="heading" aria-level="1"><span aria-hidden="true">📝</span> Post a New Task</div>
       <span class="status-badge status-open" id="task-status">DRAFT</span>
     </div>
     <div class="lifecycle-content" id="lifecycle-content">
@@ -332,7 +342,7 @@
       <div id="phase-content"></div>
       <section class="card documents-card" id="documents" aria-labelledby="documents-title" hidden>
         <div class="card-header">
-          <span class="card-label" id="documents-title">Documents</span>
+          <h2 class="card-label" id="documents-title">Documents</h2>
         </div>
         <div class="card-body" id="documents-content"></div>
       </section>
@@ -342,12 +352,12 @@
   <!-- RIGHT: LIVE EVENT FEED -->
   <div class="feed-panel">
     <div class="feed-header">
-      <span class="feed-title">📡 Event Feed</span>
+      <h2 class="feed-title"><span aria-hidden="true">📡</span> Event Feed</h2>
     </div>
-    <div class="feed-scroll" id="feed-scroll"></div>
+    <div class="feed-scroll" id="feed-scroll" role="log" aria-live="polite" aria-label="Event feed"></div>
   </div>
 
-</div>
+</main>
 
 <!-- ═══ BOTTOM TICKER ══════════════════════════════════════════ -->
 <div class="bottom-ticker">
