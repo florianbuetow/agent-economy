@@ -56,7 +56,7 @@ check and the time of the last successful check.
 | State | Meaning | Wording |
 |---|---|---|
 | Healthy | `/health` answered `ok` within the timeout | "Healthy" |
-| Degraded | `/health` answered with a non-ok status | "Degraded" plus the reported status word |
+| Degraded | `/health` answered with a non-ok status | "Degraded" plus "reported a non-ok status" |
 | Unavailable | no answer, a timeout, or a non-2xx response | "Unavailable" plus "no response", "timed out" or "error" |
 | Recovered | healthy now, unhealthy at the previous poll | "Healthy (recovered HH:MM:SS)" until the next poll |
 | Unknown | first load, before any result | "Checking" |

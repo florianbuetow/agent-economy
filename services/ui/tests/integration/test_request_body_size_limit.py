@@ -99,6 +99,28 @@ browser_security:
   csrf_header_name: "X-ATE-CSRF"
   csrf_header_value: "local-operator"
   content_security_policy: "default-src 'self'; script-src 'self'; object-src 'none'"
+service_health:
+  poll_interval_seconds: 5
+  timeout_seconds: 2
+  services:
+    - id: "identity"
+      name: "Identity"
+      health_url: "http://127.0.0.1:8001/health"
+    - id: "central-bank"
+      name: "Central Bank"
+      health_url: "http://127.0.0.1:8002/health"
+    - id: "task-board"
+      name: "Task Board"
+      health_url: "http://127.0.0.1:8003/health"
+    - id: "reputation"
+      name: "Reputation"
+      health_url: "http://127.0.0.1:8004/health"
+    - id: "court"
+      name: "Court"
+      health_url: "http://127.0.0.1:8005/health"
+    - id: "db-gateway"
+      name: "DB Gateway"
+      health_url: "http://127.0.0.1:8007/health"
 user_agent:
   agent_config_path: "{tmp_path / "agent-config.yaml"}"
   handle: "ui-request-limit-integration-test"

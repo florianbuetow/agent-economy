@@ -10,7 +10,9 @@
   /* ── Splash (hero + KPI strip fill the first screen below ticker and nav) ── */
   .viewport-splash {
     height: auto;
-    min-height: max(calc(100vh - 84px * var(--scale)), 480px);
+    /* landing.js measures the real ticker + nav height (the nav wraps when narrow);
+       84px is the single-line height until then. */
+    min-height: max(calc(100vh - var(--landing-header, calc(84px * var(--scale)))), 480px);
   }
 
   /* ── Hero ─────────────────────────────────────────────── */
@@ -216,6 +218,8 @@
     <a class="nav-btn" href="/task.html" data-job-nav="post">Post</a>
     <a class="nav-btn" href="/agent.html">Agents</a>
     <a class="nav-btn" href="/quarterly-report.html">Quarterly Report</a>
+    <a class="nav-btn" href="/services.html">Services</a>
+    <a class="service-status" id="service-status" href="/services.html" data-state="checking">Checking<span class="service-status-context"> services</span></a>
   </div>
 </nav>
 

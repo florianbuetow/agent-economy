@@ -10,6 +10,7 @@ from service_commons.exceptions import ServiceError
 
 from ui_service.core.state import get_app_state
 from ui_service.services.agents import QualityReader
+from ui_service.services.service_health import ServiceHealthMonitor
 from ui_service.services.task_board_reads import TaskBoardReader
 
 
@@ -66,3 +67,19 @@ def get_quality_reader() -> QualityReader:
 
 
 QualityRead = Annotated[QualityReader, Depends(get_quality_reader)]
+
+
+def get_service_health_monitor() -> ServiceHealthMonitor:
+    """Return the service-health monitor created at startup."""
+    monitor = get_app_state().service_health
+    if monitor is None:
+        raise ServiceError(
+            error="service_health_unavailable",
+            message="Service health monitor not available yet",
+            status_code=503,
+            details=None,
+        )
+    return monitor
+
+
+HealthMonitor = Annotated[ServiceHealthMonitor, Depends(get_service_health_monitor)]

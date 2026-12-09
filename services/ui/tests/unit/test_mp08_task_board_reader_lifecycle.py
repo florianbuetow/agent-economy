@@ -55,6 +55,11 @@ async def test_reader_is_available_before_registration_and_closed_once(
             handle="operator",
         ),
         recovery=SimpleNamespace(maintenance_lock_path=tmp_path / "maintenance.lock"),
+        service_health=SimpleNamespace(
+            poll_interval_seconds=5,
+            timeout_seconds=2,
+            services=[],
+        ),
     )
 
     class _Factory:

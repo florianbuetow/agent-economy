@@ -640,3 +640,90 @@ Persistent timeouts still end in a diagnostic readiness failure, and child exit 
 with its server log. Add deterministic unit proof before changing the helper; do not increase the
 existing timeout values or alter any browser behavior/assertion. The three single-agent setup errors
 share one session-fixture failure and are distinct from the already-repaired quarterly race.
+
+## Service health (T-244/T-245)
+
+Contract: "Service Health" in `docs/specifications/service-api/ui-service-specs.md`. Upstream
+health is controlled by six fake `/health` servers on ephemeral loopback ports
+(`tests/fakes/t244_health_upstreams.py`) wired through the `service_health` config section.
+
+### SVC-CFG-01 Valid `service_health` section loads
+**Source:** `tests/unit/test_t244_service_health_config.py`
+**Expected:** Interval, timeout and the six `(id, name, health_url)` rows load in order; the
+checked-in `config.yaml` declares the six services on ports 8001–8005 and 8007.
+
+### SVC-CFG-02 Missing or invalid `service_health` fails at load
+**Setup:** Section omitted; a service id missing, extra (`task-feeder`, `ui`), duplicated,
+unknown or reordered; an empty list; interval or timeout `0`, negative, null, non-numeric or
+omitted; a row without `name` or `health_url`.
+**Expected:** `ConfigurationError` naming `service_health`, for a reason other than the section
+being an unknown key.
+
+### SVC-API-01 Seven services in order, contract fields only
+**Source:** `tests/integration/test_t244_service_health_api.py`
+**Expected:** `GET /api/services/health` → 200 JSON with exactly `checked_at`,
+`poll_interval_seconds` (the configured value) and seven `services` entries in contract order,
+each with exactly `id`, `name`, `state`, `detail`, `checked_at`, `last_healthy_at`; timestamps are
+UTC.
+
+### SVC-API-02 Each unreachable service is named
+**Setup:** Each of the six upstreams stopped in turn.
+**Expected:** That entry is `unavailable`/`no_response`; the other six stay `healthy`/`ok`.
+
+### SVC-API-03 Fixed result vocabulary
+**Expected:** Non-ok body → `degraded`/`non_ok_status`; HTTP 500 → `unavailable`/`error`;
+unparsable body → `unavailable`/`error`; hung upstream → `unavailable`/`timed_out`; mixed
+failures are reported per service with healthy services still present.
+
+### SVC-API-04 Hung services do not delay the response
+**Setup:** Two upstreams hang; `timeout_seconds: 1`.
+**Expected:** The response arrives in under 1.8 s.
+
+### SVC-API-05 UI reports itself
+**Setup:** Configured database file does not exist.
+**Expected:** `ui` is `degraded`/`non_ok_status` with `last_healthy_at: null`; the six upstreams
+stay healthy.
+
+### SVC-API-06 `last_healthy_at`
+**Expected:** `null` for a service never healthy since startup; retained unchanged while the
+service is down; later than before once it recovers.
+
+### SVC-API-07 No leakage, no agents, no control surface
+**Expected:** The response text contains no upstream body, URL, host, port or exception text and
+no `agent`, `feeder` or `worker`; `POST`/`PUT`/`DELETE` on `/api/services/health` and
+restart/start/stop paths under `/api/services` return 404 or 405.
+
+### SVC-UI-01 All healthy
+**Source:** `tests/e2e/test_t244_service_health_dashboard.py`
+**Expected:** Seven rows in order, each `Healthy`; on all six pages a "Services" nav link and the
+indicator `Services OK`.
+
+### SVC-UI-02 Outage by the next poll
+**Setup:** `poll_interval_seconds: 1`, `timeout_seconds: 1`; each upstream stopped in turn
+without reloading the page.
+**Expected:** Within one interval plus one timeout that row reads `Unavailable`, the others stay
+`Healthy` and in place, and the indicator reads `1 of 7 services down` — also on the five other
+pages. Two unavailable services read `2 of 7 services down`.
+
+### SVC-UI-03 Degraded and recovery wording
+**Expected:** A non-ok upstream reads `Degraded` and `1 of 7 services degraded`; an additional
+outage switches the indicator to `1 of 7 services down`. A returning service reads `Healthy`
+with `recovered` on the first healthy poll and plain `Healthy` after the next one.
+
+### SVC-UI-04 First load and endpoint failure
+**Expected:** Before the first result all seven rows read `Checking` and the indicator
+`Checking services`. When the endpoint fails (network error or HTTP 500) the alert
+`#service-list-error` is visible, rows keep `Healthy` with `data-stale="true"` and the indicator
+reads `Service status unknown`; all of it clears when the endpoint answers again.
+
+### SVC-UI-05 Polling and "Check now"
+**Expected:** With a returned interval of 3600 s the page does not poll again within 2.5 s;
+"Check now" polls at once and updates row and indicator. `#service-poll-info` states the interval
+in seconds and a clock time.
+
+### SVC-UI-06 Accessibility
+**Expected:** `body[data-page="services"]`, one `h1` "Services", one `main#main`, the list has
+`role="status"`, every state is a visible word, the indicator and "Check now" are reachable with
+Tab and Enter on the indicator opens the page, no horizontal scrolling and no text under 11px at
+1280px and 375px (healthy and with an outage shown), and the indicator stays inside a 375px
+viewport on every page.

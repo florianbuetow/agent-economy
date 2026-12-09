@@ -862,6 +862,14 @@ class IsolatedRuntime:
                     f"http://127.0.0.1:{self.ports['ui']}",
                     f"http://localhost:{self.ports['ui']}",
                 ]
+                # The dashboard must probe this run's services, not the shipped ports.
+                health_targets = _mapping_section(config, "service_health").get("services")
+                if not isinstance(health_targets, list):
+                    raise ValueError("Expected YAML list: service_health.services")
+                for target in health_targets:
+                    if not isinstance(target, dict) or not isinstance(target.get("id"), str):
+                        raise ValueError("Expected YAML mapping with id: service_health.services")
+                    target["health_url"] = f"{self._configured_url(target['id'])}/health"
             elif service == "court":
                 judges = _mapping_section(config, "judges")
                 judges["panel_size"] = 1
@@ -1128,15 +1136,30 @@ def _drain_owned_process_group(
 ) -> None:
     if pgid != process.pid or sid != process.pid:
         raise RuntimeError(f"Refusing to signal unproven process group {pgid}")
-    with contextlib.suppress(ProcessLookupError):
-        os.killpg(pgid, signal.SIGTERM)
+    _signal_owned_group(process, pgid=pgid, signum=signal.SIGTERM)
     if not _wait_for_owned_group_exit(process, pgid=pgid, timeout=1.0):
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(pgid, signal.SIGKILL)
+        _signal_owned_group(process, pgid=pgid, signum=signal.SIGKILL)
         if not _wait_for_owned_group_exit(process, pgid=pgid, timeout=5.0):
             raise RuntimeError(f"Owned process group {pgid} survived SIGKILL")
     if process.poll() is None:
         process.wait(timeout=5.0)
+
+
+def _signal_owned_group(
+    process: subprocess.Popen[bytes],
+    *,
+    pgid: int,
+    signum: signal.Signals,
+) -> None:
+    try:
+        os.killpg(pgid, signum)
+    except ProcessLookupError:
+        return
+    except PermissionError as exc:
+        # macOS answers EPERM, not ESRCH, when every member of the group is
+        # already a zombie. Any other denial is real and must propagate.
+        if not _owned_group_absent_after_permission_error(process, pgid=pgid, error=exc):
+            raise
 
 
 def _wait_for_owned_group_exit(

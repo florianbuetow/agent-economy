@@ -327,6 +327,18 @@
     }, STORY_ROTATE_MS);
   }
 
+  // The splash fills the first screen below the ticker and nav. The nav wraps on
+  // narrower screens, so its real bottom edge is measured instead of assumed.
+  var landingNav = document.querySelector('nav.nav');
+  function syncLandingHeader() {
+    var bottom = landingNav.getBoundingClientRect().bottom + window.scrollY;
+    document.documentElement.style.setProperty('--landing-header', bottom + 'px');
+  }
+  if (landingNav && typeof ResizeObserver === 'function') {
+    syncLandingHeader();
+    new ResizeObserver(syncLandingHeader).observe(landingNav);
+  }
+
   // ── Boot sequence ─────────────────────────────────────────
   document.addEventListener('DOMContentLoaded', async function() {
     // Fetch real data first, THEN build UI

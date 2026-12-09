@@ -344,6 +344,93 @@ The OpenAPI documentation routes (`/docs`, `/redoc`, `/openapi.json`) return `40
 `GET /health` → `{"status": "ok", "uptime_seconds", "started_at", "latest_event_id",
 "database_readable"}`. No auth.
 
+## Service Health
+
+Contract for the seven-service health dashboard (T-244 acceptance tests, T-245 implementation;
+design brief: `docs/specifications/service-health-dashboard-brief.md`). Read-only: nothing under
+`/api/services` starts, stops or restarts a service, and feeder/worker agents never appear.
+
+**Configuration** — required `service_health` section, no defaults, fail-fast at load:
+
+```yaml
+service_health:
+  poll_interval_seconds: 5
+  timeout_seconds: 2
+  services:
+    - {id: "identity", name: "Identity", health_url: "http://127.0.0.1:8001/health"}
+    - {id: "central-bank", name: "Central Bank", health_url: "http://127.0.0.1:8002/health"}
+    - {id: "task-board", name: "Task Board", health_url: "http://127.0.0.1:8003/health"}
+    - {id: "reputation", name: "Reputation", health_url: "http://127.0.0.1:8004/health"}
+    - {id: "court", name: "Court", health_url: "http://127.0.0.1:8005/health"}
+    - {id: "db-gateway", name: "DB Gateway", health_url: "http://127.0.0.1:8007/health"}
+```
+
+Exactly these six ids in this order are required. A missing section, a missing, extra,
+duplicate, unknown or reordered id, a missing `name`/`health_url`, or a non-positive interval or
+timeout is rejected. The UI is the seventh service and is reported from in-process state.
+
+Also rejected at load: a `name` other than the fixed one for its id (Identity, Central Bank,
+Task Board, Reputation, Court, DB Gateway); a `health_url` that is not a plain absolute HTTP(S)
+URL (bad or zero port, credentials, query or fragment); `poll_interval_seconds` above 3600;
+`timeout_seconds` above 60 or above `poll_interval_seconds`.
+
+**`GET /api/services/health`** — always `200`, no auth:
+
+```json
+{
+  "checked_at": "<ISO-8601 UTC>",
+  "poll_interval_seconds": 5,
+  "services": [
+    {"id": "identity", "name": "Identity", "state": "healthy", "detail": "ok",
+     "checked_at": "<ISO-8601 UTC>", "last_healthy_at": "<ISO-8601 UTC or null>"}
+  ]
+}
+```
+
+`services` has exactly seven entries in the order `identity`, `central-bank`, `task-board`,
+`reputation`, `court`, `db-gateway`, `ui`.
+
+| `state` | `detail` | Cause |
+|---|---|---|
+| `healthy` | `ok` | 2xx and body `status == "ok"`; for `ui`, its database is readable |
+| `degraded` | `non_ok_status` | 2xx but body `status` is not `"ok"`; for `ui`, its database is unreadable |
+| `unavailable` | `timed_out` | no answer within `timeout_seconds` |
+| `unavailable` | `no_response` | connection refused or unreachable |
+| `unavailable` | `error` | non-2xx answer or unparsable body |
+
+The six upstream checks run concurrently, each bounded by `timeout_seconds`, so a hung service
+delays the response by about one timeout at most. `last_healthy_at` is the time of the last
+healthy result for that service since the UI process started (`null` if never). The response
+never contains upstream bodies, exception text, URLs, hosts or ports.
+
+**Browser** — `/services.html` (`<body data-page="services">`, one `h1` "Services",
+`<main id="main">`) lists seven rows `#service-list [data-service-id]` (`role="status"` on the
+list) in the order above. Each row has `.service-name`, `.service-state` and
+`data-state="checking|healthy|degraded|unavailable"`; the visible state text starts with
+`Checking`, `Healthy`, `Degraded` or `Unavailable`, and reads `Healthy (recovered …)` on the first
+healthy poll after an unhealthy one. `#service-refresh` ("Check now") polls immediately and
+`#service-poll-info` states the interval in seconds and the last poll time. If the endpoint
+fails, `#service-list-error` (`role="alert"`) is shown and rows keep their last state with
+`data-stale="true"`.
+
+Every page's nav has a "Services" link to `/services.html` and an indicator
+`a#service-status[href="/services.html"]`:
+
+| Text | `data-state` | When |
+|---|---|---|
+| `Services OK` | `ok` | all seven healthy |
+| `N of 7 services down` | `down` | N ≥ 1 unavailable |
+| `N of 7 services degraded` | `degraded` | none unavailable, N ≥ 1 degraded |
+| `Checking services` | `checking` | before the first result |
+| `Service status unknown` | `unknown` | the endpoint failed |
+
+Every served HTML page carries the configured interval as
+`<body data-service-health-interval="<seconds>">`. The frontend starts polling, and retries
+after a failed request, at that interval, and switches to the `poll_interval_seconds` a report
+returns. Without a valid interval (integer 1 to 3600) it shows `Service status unknown` and does
+not poll. Nothing is requested while the tab is hidden; each return to the tab checks once
+immediately.
+
 ## Treasury Genesis
 
 The 1,000,000-coin genesis balance is **not** minted by UI startup. It is provisioned by the

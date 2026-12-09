@@ -68,6 +68,20 @@ user_agent:
   # agents/src/treasury_provision_cli) to fund the operator's account.
   handle: "operator"
 
+# Service-health dashboard (docs/specifications/service-health-dashboard-brief.md).
+# The UI checks these six services over HTTP and reports itself in-process as
+# the seventh. Exactly these ids in this order are required.
+service_health:
+  poll_interval_seconds: 5
+  timeout_seconds: 2
+  services:
+    - {id: "identity", name: "Identity", health_url: "http://127.0.0.1:8001/health"}
+    - {id: "central-bank", name: "Central Bank", health_url: "http://127.0.0.1:8002/health"}
+    - {id: "task-board", name: "Task Board", health_url: "http://127.0.0.1:8003/health"}
+    - {id: "reputation", name: "Reputation", health_url: "http://127.0.0.1:8004/health"}
+    - {id: "court", name: "Court", health_url: "http://127.0.0.1:8005/health"}
+    - {id: "db-gateway", name: "DB Gateway", health_url: "http://127.0.0.1:8007/health"}
+
 telemetry:
   enabled: true
   otlp_endpoint: "http://127.0.0.1:4318"

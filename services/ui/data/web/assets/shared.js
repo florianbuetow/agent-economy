@@ -500,6 +500,167 @@
     }, intervalMs);
   }
 
+  // ── Service health (nav indicator on every page + /services.html) ──
+  // One poller per page. The indicator and the services page read the same
+  // snapshot, so each poll is a single request to the UI backend.
+  //
+  // The poll interval is configuration, never a value in this file: the UI
+  // backend writes the configured seconds onto <body data-service-health-interval>,
+  // and a health report restates it. Without a valid interval nothing is polled
+  // and the indicator says the status is unknown.
+  var SERVICE_HEALTH_URL = '/api/services/health';
+  // Mirrors the range the backend accepts at startup; a value outside it is
+  // refused, never clamped, so a bad number cannot become a request storm.
+  var SERVICE_HEALTH_MAX_INTERVAL_SECONDS = 3600;
+  var serviceHealthListeners = [];
+  var serviceHealthSequence = 0;
+  var serviceHealthApplied = 0;
+  var serviceHealthTimer = null;
+  var serviceHealthIntervalSeconds = null;
+  var serviceHealthConfigured = false;
+  // report: last report received. previous: the report before it.
+  // failed: the most recent poll got no usable answer from the UI backend.
+  // unconfigured: the page carries no valid poll interval, so nothing polls.
+  var serviceHealthSnapshot = { report: null, previous: null, failed: false, unconfigured: false };
+
+  function serviceHealthInterval(value) {
+    var seconds = typeof value === 'number' ? value : Number(value === null || value === '' ? NaN : value);
+    return Number.isInteger(seconds) && seconds >= 1 && seconds <= SERVICE_HEALTH_MAX_INTERVAL_SECONDS ? seconds : null;
+  }
+
+  /**
+   * Indicator wording for a snapshot. Returns { text, state, parts }: parts are
+   * the same words split into { text, context } pieces, where context marks the
+   * words a compact nav may hide visually because the "Services" link beside the
+   * indicator already says them.
+   */
+  function serviceHealthSummary(snapshot) {
+    var state;
+    var parts;
+    if (snapshot.failed || snapshot.unconfigured) {
+      state = 'unknown';
+      parts = [{ text: 'Service ', context: true }, { text: 'status unknown' }];
+    } else if (!snapshot.report) {
+      state = 'checking';
+      parts = [{ text: 'Checking' }, { text: ' services', context: true }];
+    } else {
+      var services = snapshot.report.services;
+      var down = services.filter(function(service) { return service.state === 'unavailable'; }).length;
+      var degraded = services.filter(function(service) { return service.state === 'degraded'; }).length;
+      if (down > 0 || degraded > 0) {
+        state = down > 0 ? 'down' : 'degraded';
+        parts = [
+          { text: (down > 0 ? down : degraded) + ' of ' + services.length + ' ' },
+          { text: 'services ', context: true },
+          { text: state }
+        ];
+      } else {
+        state = 'ok';
+        parts = [{ text: 'Services ', context: true }, { text: 'OK' }];
+      }
+    }
+    return { text: parts.map(function(part) { return part.text; }).join(''), state: state, parts: parts };
+  }
+
+  function renderServiceStatus() {
+    var indicator = document.getElementById('service-status');
+    if (!indicator) return;
+    var summary = serviceHealthSummary(serviceHealthSnapshot);
+    if (indicator.textContent !== summary.text) {
+      indicator.textContent = '';
+      summary.parts.forEach(function(part) {
+        if (!part.context) {
+          indicator.appendChild(document.createTextNode(part.text));
+          return;
+        }
+        var context = document.createElement('span');
+        context.className = 'service-status-context';
+        context.textContent = part.text;
+        indicator.appendChild(context);
+      });
+    }
+    if (indicator.getAttribute('data-state') !== summary.state) indicator.setAttribute('data-state', summary.state);
+  }
+
+  function publishServiceHealth() {
+    renderServiceStatus();
+    serviceHealthListeners.forEach(function(listener) { listener(serviceHealthSnapshot); });
+  }
+
+  // The one scheduler for normal polls and for retries after a failure: a tick
+  // does nothing while the tab is hidden.
+  function scheduleServiceHealth(seconds) {
+    if (serviceHealthTimer !== null) clearInterval(serviceHealthTimer);
+    serviceHealthIntervalSeconds = seconds;
+    serviceHealthTimer = setInterval(function() {
+      if (!document.hidden) pollServiceHealth();
+    }, seconds * 1000);
+  }
+
+  /** Ask the UI backend for the state of the seven services, now. */
+  async function pollServiceHealth() {
+    var sequence = ++serviceHealthSequence;
+    var report = null;
+    try {
+      var response = await fetch(SERVICE_HEALTH_URL, { cache: 'no-store' });
+      if (response.ok) {
+        report = await response.json();
+      } else {
+        console.warn('[ATE] service health failed:', response.status);
+      }
+    } catch (err) {
+      console.warn('[ATE] service health error:', err.message);
+    }
+    // Answers can arrive out of order (a check may take longer than the poll
+    // interval); one older than what is already shown is dropped.
+    if (sequence < serviceHealthApplied) return;
+    serviceHealthApplied = sequence;
+    var seconds = report !== null && Array.isArray(report.services)
+      ? serviceHealthInterval(report.poll_interval_seconds)
+      : null;
+    if (seconds !== null) {
+      serviceHealthSnapshot = {
+        report: report,
+        previous: serviceHealthSnapshot.report,
+        failed: false,
+        unconfigured: false
+      };
+      // The interval the API states governs from here on.
+      if (serviceHealthConfigured && seconds !== serviceHealthIntervalSeconds) scheduleServiceHealth(seconds);
+    } else {
+      // Retries need no timer of their own: the running schedule is the retry.
+      serviceHealthSnapshot = {
+        report: serviceHealthSnapshot.report,
+        previous: serviceHealthSnapshot.previous,
+        failed: true,
+        unconfigured: !serviceHealthConfigured
+      };
+    }
+    publishServiceHealth();
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    if (!document.getElementById('service-status')) return;
+    var seconds = serviceHealthInterval(document.body.getAttribute('data-service-health-interval'));
+    if (seconds === null) {
+      console.warn('[ATE] service health: this page carries no valid poll interval; not polling');
+      serviceHealthSnapshot = { report: null, previous: null, failed: false, unconfigured: true };
+      publishServiceHealth();
+      return;
+    }
+    serviceHealthConfigured = true;
+    scheduleServiceHealth(seconds);
+    if (!document.hidden) pollServiceHealth();
+  });
+
+  // Every return to the tab checks once, straight away, and the schedule
+  // restarts from that moment.
+  document.addEventListener('visibilitychange', function() {
+    if (document.hidden || !serviceHealthConfigured) return;
+    scheduleServiceHealth(serviceHealthIntervalSeconds);
+    pollServiceHealth();
+  });
+
   // ── Ticker builders (KEEP from current shared.js) ─────────
   function buildTopTicker(trackEl) {
     var pairs = [
@@ -596,6 +757,12 @@
     mapEventToFeed: mapEventToFeed,
     startMetricsPolling: startMetricsPolling,
     setVisibleInterval: setVisibleInterval,
+    // Service health: one shared poller; subscribe(fn) receives each snapshot
+    serviceHealth: {
+      subscribe: function(listener) { serviceHealthListeners.push(listener); },
+      refresh: pollServiceHealth,
+      summary: serviceHealthSummary
+    },
     // Ticker builders
     buildTopTicker: buildTopTicker,
     buildBottomTicker: buildBottomTicker

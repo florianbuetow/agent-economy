@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, field_validator
+import httpx
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from service_commons.config import (
     REDACTION_MARKER,
     get_safe_model_config,
@@ -202,6 +203,115 @@ class UserAgentConfig(BaseModel):
         return value
 
 
+# The six services the UI checks over HTTP, in contract (dependency) order, with
+# their fixed display names. The UI itself is the seventh and is reported from
+# in-process state.
+SERVICE_HEALTH_UPSTREAMS: tuple[tuple[str, str], ...] = (
+    ("identity", "Identity"),
+    ("central-bank", "Central Bank"),
+    ("task-board", "Task Board"),
+    ("reputation", "Reputation"),
+    ("court", "Court"),
+    ("db-gateway", "DB Gateway"),
+)
+# Upper bounds, not defaults: the browser turns the interval into a millisecond
+# timer, and a check may never outlast the interval it is polled at.
+SERVICE_HEALTH_MAX_POLL_INTERVAL_SECONDS = 3600
+SERVICE_HEALTH_MAX_TIMEOUT_SECONDS = 60
+
+
+class ServiceHealthTargetConfig(BaseModel):
+    """One upstream service whose ``/health`` endpoint the UI checks."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: str
+    name: str
+    health_url: str
+
+    @field_validator("health_url")
+    @classmethod
+    def health_url_must_be_a_plain_http_address(cls, value: str) -> str:
+        problem = "service_health health_url must be a plain absolute HTTP(S) URL"
+        if not value.isascii() or any(character.isspace() for character in value):
+            raise ValueError(problem)
+        try:
+            parsed = urlsplit(value)
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError(problem) from exc
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.netloc.endswith(":")
+            or (port is not None and port <= 0)
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+            or "?" in value
+            or "#" in value
+        ):
+            raise ValueError(problem)
+        try:
+            # The health client must accept the address too, not only urlsplit.
+            httpx.URL(value)
+        except httpx.InvalidURL as exc:
+            raise ValueError(problem) from exc
+        return value
+
+
+class ServiceHealthConfig(BaseModel):
+    """Service-health dashboard configuration (addresses, poll interval, timeout)."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    poll_interval_seconds: int
+    timeout_seconds: int
+    services: list[ServiceHealthTargetConfig]
+
+    @field_validator("poll_interval_seconds")
+    @classmethod
+    def poll_interval_must_be_in_range(cls, value: int) -> int:
+        if not 0 < value <= SERVICE_HEALTH_MAX_POLL_INTERVAL_SECONDS:
+            msg = (
+                "service_health.poll_interval_seconds must be between 1 and "
+                f"{SERVICE_HEALTH_MAX_POLL_INTERVAL_SECONDS}"
+            )
+            raise ValueError(msg)
+        return value
+
+    @field_validator("timeout_seconds")
+    @classmethod
+    def timeout_must_be_in_range(cls, value: int) -> int:
+        if not 0 < value <= SERVICE_HEALTH_MAX_TIMEOUT_SECONDS:
+            msg = (
+                "service_health.timeout_seconds must be between 1 and "
+                f"{SERVICE_HEALTH_MAX_TIMEOUT_SECONDS}"
+            )
+            raise ValueError(msg)
+        return value
+
+    @model_validator(mode="after")
+    def timeout_must_not_exceed_the_poll_interval(self) -> ServiceHealthConfig:
+        if self.timeout_seconds > self.poll_interval_seconds:
+            msg = "service_health.timeout_seconds must not exceed poll_interval_seconds"
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def services_must_be_the_six_upstreams_in_order(self) -> ServiceHealthConfig:
+        configured = tuple((service.id, service.name) for service in self.services)
+        if configured != SERVICE_HEALTH_UPSTREAMS:
+            expected = ", ".join(
+                f"{service_id} ({name})" for service_id, name in SERVICE_HEALTH_UPSTREAMS
+            )
+            msg = (
+                "service_health.services must list exactly these ids, with these names, "
+                f"in this order: {expected}"
+            )
+            raise ValueError(msg)
+        return self
+
+
 class Settings(BaseModel):
     """
     Root configuration container.
@@ -222,6 +332,7 @@ class Settings(BaseModel):
     browser_security: BrowserSecurityConfig
     user_agent: UserAgentConfig
     recovery: RecoveryConfig
+    service_health: ServiceHealthConfig
 
     @field_validator("server")
     @classmethod

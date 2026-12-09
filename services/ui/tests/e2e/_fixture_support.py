@@ -23,6 +23,9 @@ E2E_OPERATOR_AGENT_ID = "a-e2e-operator"
 _UNREACHABLE_SERVICE_URL = "http://127.0.0.1:0"
 _PROJECT_ROOT = Path(__file__).resolve().parents[4]
 _E2E_SUPPORT = Path(__file__).resolve().parent
+_FAKES_DIR = Path(__file__).resolve().parents[1] / "fakes"
+_HEALTH_POLL_INTERVAL_SECONDS = 5
+_HEALTH_TIMEOUT_SECONDS = 2
 
 
 def provision_e2e_operator(work_dir: Path) -> tuple[Path, str]:
@@ -142,11 +145,22 @@ def start_controlled_ui_server(
     socket_factory: Callable[[], socket.socket] = _create_server_socket,
     provision_operator: Callable[[Path], tuple[Path, str]] = provision_e2e_operator,
 ) -> Generator[str, None, None]:
-    """Run an isolated UI child with disposable credentials and retained logs."""
+    """Run an isolated UI child with disposable credentials and retained logs.
+
+    The child's ``service_health`` config points at six healthy fake upstream
+    ``/health`` servers owned by this fixture, so every page's service-status
+    indicator has real answers and reads "Services OK".
+    """
+    if str(_FAKES_DIR) not in sys.path:
+        sys.path.insert(0, str(_FAKES_DIR))
+    from t244_health_upstreams import FakeHealthUpstreams  # noqa: PLC0415
+
     server_socket = socket_factory()
     process: subprocess.Popen[str] | None = None
     server_log = None
+    health_upstreams = FakeHealthUpstreams()
     try:
+        health_upstreams.start()
         work_dir = tmp_path_factory.mktemp(name)
         port = server_socket.getsockname()[1]
 
@@ -204,7 +218,11 @@ browser_security:
 user_agent:
   agent_config_path: "{agent_config_path}"
   handle: "{operator_handle}"
-""",
+"""
+            + health_upstreams.service_health_section(
+                poll_interval_seconds=_HEALTH_POLL_INTERVAL_SECONDS,
+                timeout_seconds=_HEALTH_TIMEOUT_SECONDS,
+            ),
         )
 
         server_log_path = work_dir / "server.log"
@@ -241,3 +259,4 @@ user_agent:
             _stop_server(process)
         if server_log is not None:
             server_log.close()
+        health_upstreams.stop()

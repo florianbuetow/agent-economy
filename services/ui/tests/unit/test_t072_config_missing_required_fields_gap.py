@@ -46,6 +46,22 @@ _FULL_CONFIG_SECTIONS = {
         '  agent_config_path: "../../agents/config.yaml"\n'
         '  handle: "ui-operator-test"\n'
     ),
+    "service_health": (
+        "service_health:\n"
+        "  poll_interval_seconds: 5\n"
+        "  timeout_seconds: 2\n"
+        "  services:\n"
+        '    - {id: "identity", name: "Identity", health_url: "http://127.0.0.1:8001/health"}\n'
+        '    - {id: "central-bank", name: "Central Bank", '
+        'health_url: "http://127.0.0.1:8002/health"}\n'
+        '    - {id: "task-board", name: "Task Board", '
+        'health_url: "http://127.0.0.1:8003/health"}\n'
+        '    - {id: "reputation", name: "Reputation", '
+        'health_url: "http://127.0.0.1:8004/health"}\n'
+        '    - {id: "court", name: "Court", health_url: "http://127.0.0.1:8005/health"}\n'
+        '    - {id: "db-gateway", name: "DB Gateway", '
+        'health_url: "http://127.0.0.1:8007/health"}\n'
+    ),
 }
 
 
@@ -60,6 +76,7 @@ _FULL_CONFIG_SECTIONS = {
         "recovery",
         "browser_security",
         "user_agent",
+        "service_health",
     ],
 )
 def test_missing_required_section_fails_startup(tmp_path, omitted_section: str) -> None:

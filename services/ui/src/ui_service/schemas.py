@@ -807,3 +807,27 @@ class TaskInputPostingRecord(BaseModel):
     scope: TaskPostingScope
     intent: TaskInputPostingIntentPayload
     request_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+# ---------------------------------------------------------------------------
+# Service health
+# ---------------------------------------------------------------------------
+class ServiceHealthEntry(BaseModel):
+    """The measured state of one of the seven services."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    name: str
+    state: Literal["healthy", "degraded", "unavailable"]
+    detail: Literal["ok", "non_ok_status", "timed_out", "no_response", "error"]
+    checked_at: str
+    last_healthy_at: str | None
+
+
+class ServiceHealthResponse(BaseModel):
+    """Response model for GET /api/services/health."""
+
+    model_config = ConfigDict(extra="forbid")
+    checked_at: str
+    poll_interval_seconds: int
+    services: list[ServiceHealthEntry]

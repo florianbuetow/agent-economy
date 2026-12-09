@@ -17,7 +17,16 @@ from ui_service.config import get_settings
 from ui_service.core.exceptions import register_exception_handlers
 from ui_service.core.lifespan import lifespan
 from ui_service.core.middleware import BrowserSecurityMiddleware, RequestValidationMiddleware
-from ui_service.routers import agents, events, health, metrics, proxy, quarterly, tasks
+from ui_service.routers import (
+    agents,
+    events,
+    health,
+    metrics,
+    proxy,
+    quarterly,
+    service_health,
+    tasks,
+)
 
 _ASSET_REFERENCE = re.compile(
     r"(?P<prefix>\b(?:src|href)\s*=\s*(?P<quote>[\"']))"
@@ -25,6 +34,9 @@ _ASSET_REFERENCE = re.compile(
     r"(?P=quote)",
     re.IGNORECASE,
 )
+# The configured poll interval reaches every page on its <body>, so the browser
+# never needs a successful health report (or a default) to know when to poll.
+_BODY_TAG = re.compile(r"<body\b", re.IGNORECASE)
 _HTML_CACHE_HEADERS = {"Cache-Control": "no-cache"}
 # Interactive API documentation is disabled; the SPA fallback must not answer for it.
 _DISABLED_DOC_ROUTES = frozenset({"docs", "redoc", "openapi.json"})
@@ -63,6 +75,7 @@ def create_app() -> FastAPI:
     app.include_router(events.router, prefix="/api", tags=["Events"])
     app.include_router(quarterly.router, prefix="/api", tags=["Quarterly"])
     app.include_router(proxy.router, prefix="/api", tags=["Proxy"])
+    app.include_router(service_health.router, prefix="/api", tags=["Operations"])
 
     app.add_middleware(
         RequestValidationMiddleware,
@@ -78,12 +91,16 @@ def create_app() -> FastAPI:
     )
 
     # Keep static frontend mount last, because SPA fallback captures all unmatched paths.
-    _mount_frontend(app, settings.frontend.web_root)
+    _mount_frontend(
+        app,
+        settings.frontend.web_root,
+        settings.service_health.poll_interval_seconds,
+    )
 
     return app
 
 
-def _mount_frontend(app: FastAPI, web_root: str) -> None:
+def _mount_frontend(app: FastAPI, web_root: str, health_poll_interval_seconds: int) -> None:
     """Mount frontend static files with SPA fallback if web root directory exists."""
     web_dir = Path(web_root).resolve()
     if not web_dir.is_dir():
@@ -107,11 +124,11 @@ def _mount_frontend(app: FastAPI, web_root: str) -> None:
             return HTMLResponse(content="Not Found", status_code=404)
         if full_path and file_path.is_file():
             if file_path.suffix.lower() == ".html":
-                return _versioned_html_response(web_dir, file_path)
+                return _versioned_html_response(web_dir, file_path, health_poll_interval_seconds)
             return HTMLResponse(content=file_path.read_text())
         index_html = _contained_frontend_path(web_dir, "index.html")
         if index_html is not None and index_html.is_file():
-            return _versioned_html_response(web_dir, index_html)
+            return _versioned_html_response(web_dir, index_html, health_poll_interval_seconds)
         return HTMLResponse(content="Not Found", status_code=404)
 
     app.add_api_route(
@@ -131,8 +148,12 @@ def _contained_frontend_path(web_dir: Path, requested_path: str) -> Path | None:
     return resolved if resolved.is_relative_to(web_dir) else None
 
 
-def _versioned_html_response(web_dir: Path, html_path: Path) -> HTMLResponse:
-    """Serve owned HTML with content-addressed references to owned assets."""
+def _versioned_html_response(
+    web_dir: Path,
+    html_path: Path,
+    health_poll_interval_seconds: int,
+) -> HTMLResponse:
+    """Serve owned HTML with versioned asset references and the health poll interval."""
 
     def version_asset(match: re.Match[str]) -> str:
         asset_url = match.group("url")
@@ -157,4 +178,9 @@ def _versioned_html_response(web_dir: Path, html_path: Path) -> HTMLResponse:
         return f"{match.group('prefix')}{versioned_url}{quote}"
 
     content = _ASSET_REFERENCE.sub(version_asset, html_path.read_text())
+    content = _BODY_TAG.sub(
+        f'<body data-service-health-interval="{health_poll_interval_seconds}"',
+        content,
+        count=1,
+    )
     return HTMLResponse(content=content, headers=_HTML_CACHE_HEADERS)

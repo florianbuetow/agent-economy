@@ -1378,11 +1378,11 @@ remain independently launched.
 - **THEN** failing-first API/browser tests require the dashboard to identify the affected service by the next configured health poll
 - **AND** healthy, degraded, unavailable and recovery states are textual and accessible rather than color-only
 - **AND** feeder/worker state is absent from the seven-service health contract and no automatic restart is asserted
-- **Status:** OPEN — owner ratified the dashboard and independent-agent boundary on 2026-11-05; no product dashboard exists yet. Design brief: `docs/specifications/service-health-dashboard-brief.md`.
+- **Status:** CLOSED 2026-12-09 — 94 failing-first API, config and browser tests (`services/ui/tests/**/test_t244_*`) failed against the pre-dashboard tree on the missing `service_health` config, endpoint and page; they cover outage, degraded, recovery and endpoint-failure states as text, and assert no agent state or restart route. Design brief: `docs/specifications/service-health-dashboard-brief.md`.
 
 #### Scenario: T-245 Implement the service-health dashboard
 - **WHEN** T-244 has failing-first proof
 - **THEN** the UI obtains bounded health results for exactly the seven services, reports partial failure without hiding healthy services or leaking internals and refreshes at an explicit configured interval
 - **AND** demo startup keeps feeder/workers under separate explicit commands
 - **AND** focused outage/accessibility checks, independent review and final root CI pass
-- **Status:** OPEN — depends on T-244; automatic restart and persistent host installation are out of scope.
+- **Status:** CLOSED 2026-12-09 — `GET /api/services/health` returns bounded results for exactly the seven services; `/services.html` and a nav indicator on every page refresh at the configured `service_health.poll_interval_seconds`. An independent Codex review returned nine findings: eight were fixed and one (showing the upstream status word) was rejected, with the brief amended. Full root CI passed (exit 0). Automatic restart and host installation remain out of scope; the recovery binding inventory does not yet list the health URLs.

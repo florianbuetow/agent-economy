@@ -65,6 +65,11 @@ def _settings(lock_path: Path) -> SimpleNamespace:
             handle="operator",
         ),
         recovery=SimpleNamespace(maintenance_lock_path=lock_path),
+        service_health=SimpleNamespace(
+            poll_interval_seconds=5,
+            timeout_seconds=2,
+            services=[],
+        ),
     )
 
 

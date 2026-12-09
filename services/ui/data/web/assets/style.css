@@ -169,6 +169,19 @@
   .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse-glow 2s infinite; }
   .live-label { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--green); font-weight: 700; }
 
+  /* ── Service status indicator (nav, every page) ───── */
+  /* The words carry the state; colour only reinforces it. All-healthy stays quiet. */
+  .service-status {
+    display: inline-flex; align-items: center; min-height: 32px; padding: 2px 8px;
+    font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
+    border: 1px solid var(--border-hi); color: var(--text-dim);
+    transition: color .15s, border-color .15s;
+  }
+  .service-status:hover { color: var(--text); border-color: var(--text-dim); }
+  .service-status[data-state="down"] { color: var(--red); border-color: var(--red); background: var(--red-dim); }
+  .service-status[data-state="degraded"] { color: var(--amber); border-color: var(--amber); background: var(--amber-dim); }
+  .service-status[data-state="unknown"] { color: var(--yellow); border-color: var(--yellow); border-style: dashed; }
+
   /* ── Cards ───────────────────────────────── */
   .card { border: 1px solid var(--border); background: var(--bg-card); animation: fade-in .4s ease-out both; }
   .card-header {
@@ -374,6 +387,16 @@ body :is(.load-more, .lb-row, .list-row, .task-list-row):focus-visible {
 input::placeholder, textarea::placeholder { color: var(--text-mid); opacity: 1; }
 .nav, .topnav { height: auto; min-height: 52px; padding-block: 10px; gap: 16px; flex-wrap: wrap; }
 .nav-right, .topnav-links, .topnav-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+/* The landing nav is drawn at --scale, so it is packed tighter and its indicator
+   drops the words the "Services" link beside it already says ("Services OK"
+   reads "OK"). The full wording stays in the accessible name. */
+.nav .nav-right { gap: 10px 12px; }
+.nav .nav-right .nav-btn { padding-inline: 8px; }
+.nav .service-status-context {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.nav .service-status { position: relative; }
 .topnav-link { display: inline-flex; align-items: center; min-height: 32px; }
 body[data-page] .phase-step { font-family: inherit; background: transparent; }
 body[data-page] .card-header { gap: 12px; flex-wrap: wrap; }
@@ -389,10 +412,10 @@ body[data-page] .form-label { font-size: 12px; letter-spacing: .5px; }
 body[data-page] .phase-step { min-height: 48px; }
 /* Touch targets: 44px on narrow layouts and on any coarse pointer. Desktop density is unchanged. */
 @media (max-width: 1100px), (pointer: coarse) {
-  body[data-page] :is(.nav-btn, .topnav-link, .btn, .feed-btn, .lb-tab, .load-more, .qr-nav button, .phase-step, select) {
+  body[data-page] :is(.nav-btn, .topnav-link, .service-status, .btn, .feed-btn, .lb-tab, .load-more, .qr-nav button, .phase-step, select) {
     min-height: 44px; min-width: 44px;
   }
-  body[data-page] :is(.nav-btn, .topnav-link, .btn, .feed-btn, .lb-tab, .qr-nav button) {
+  body[data-page] :is(.nav-btn, .topnav-link, .service-status, .btn, .feed-btn, .lb-tab, .qr-nav button) {
     display: inline-flex; align-items: center; justify-content: center;
   }
 }
