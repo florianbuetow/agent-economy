@@ -6,6 +6,7 @@ import json
 from typing import TYPE_CHECKING
 
 import pytest
+import test_u_input_posting_browser as input_browser
 from mp05_posting_fixtures import POSTING_TERMS
 from playwright.sync_api import expect
 from test_u_input_posting_browser import (
@@ -25,6 +26,8 @@ if TYPE_CHECKING:
     from playwright.sync_api import Page, Route
 
 pytestmark = pytest.mark.unit
+browser = input_browser.browser
+page = input_browser.page
 
 
 def _fill_posting(page: Page, files: list[Path]) -> None:
