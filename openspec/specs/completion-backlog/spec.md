@@ -1296,13 +1296,13 @@ different requested bytes as a newly successful delivery of those bytes.
 #### Scenario: T-235 Prove changed upload bytes reuse a successful response
 - **WHEN** a committed upload key is retried with changed bytes
 - **THEN** a regression records the observed original-asset success and establishes the applicable content-binding contract before a fix
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-236. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Changed content conflicts while identical retries preserve the original artifact, including concurrent uploads. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-236 Enforce the ratified upload replay content contract
 - **WHEN** T-235 confirms a current-contract violation with failing-first proof
 - **THEN** changed-content reuse is rejected without overwriting the original bytes or duplicating assets, while exact replay remains recoverable
 - **AND** targeted upload/recovery checks, independent review and final root CI pass
-- **Status:** IN PROGRESS — depends on T-235, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Changed content conflicts while identical retries preserve the original artifact, including concurrent uploads. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 ### Requirement: Preserve action identity while UI mutations are pending
 A pending intent SHALL never be silently reused for a different user action or
@@ -1403,153 +1403,153 @@ The platform SHALL preserve operation identity, evidence, consistent reads and o
 #### Scenario: T-248 Write acceptance tests for publication recovery after a lost reply
 - **WHEN** an attachment publish response is lost and Post is pressed again or the page reopens
 - **THEN** failing-first tests require the system to reuse the original task and publication IDs and show the confirmed job exactly once without a second lock
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-249. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Lost replies and a second tab preserve one posting and one escrow lock in recovery tests. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-249 Recover one publication after a lost reply
 - **WHEN** T-248 has failing-first proof
 - **THEN** reuse the original task and publication IDs and show the confirmed job exactly once without a second lock
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-248, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Lost replies and a second tab preserve one posting and one escrow lock in recovery tests. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-250 Write acceptance tests for rebuttal admission during judging
 - **WHEN** rebuttal submission and lease acquisition overlap in either order
 - **THEN** failing-first tests require the system to include every accepted response in the ruling evidence and reject late first writes without a task projection
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-251. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Judging rejects late rebuttals and reloads admitted evidence under the lease. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-251 Serialize rebuttals with judging
 - **WHEN** T-250 has failing-first proof
 - **THEN** include every accepted response in the ruling evidence and reject late first writes without a task projection
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-250, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Judging rejects late rebuttals and reloads admitted evidence under the lease. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-252 Write acceptance tests for malformed math answers
 - **WHEN** the selected answer contains invalid UTF-8
 - **THEN** failing-first tests require the system to produce a deterministic dispute before timeout while keeping transient download failures retryable
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-253. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Invalid UTF-8 produces a dispute after a retryable download failure. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-253 Dispute malformed math submissions
 - **WHEN** T-252 has failing-first proof
 - **THEN** produce a deterministic dispute before timeout while keeping transient download failures retryable
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-252, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Invalid UTF-8 produces a dispute after a retryable download failure. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-254 Write acceptance tests for slow judging panels and lease reclamation
 - **WHEN** a valid panel outlasts the original lease with a reclaim sweep running
 - **THEN** failing-first tests require the system to keep one live owner and one decision while allowing abandoned runs to recover
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-255. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — A slow live judge retains its lease and cancellation releases ownership. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-255 Protect slow panels from competing reclaim
 - **WHEN** T-254 has failing-first proof
 - **THEN** keep one live owner and one decision while allowing abandoned runs to recover
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-254, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — A slow live judge retains its lease and cancellation releases ownership. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-256 Write acceptance tests for conflicting reputation feedback
 - **WHEN** Reputation returns feedback_exists for a different record
 - **THEN** failing-first tests require the system to leave the reputation step unacknowledged and recoverable while accepting exact replays
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-257. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — A conflict preserves the decision with only Task Board acknowledged. Exact replay converges. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-257 Reject conflicting reputation acknowledgments
 - **WHEN** T-256 has failing-first proof
 - **THEN** leave the reputation step unacknowledged and recoverable while accepting exact replays
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-256, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — A conflict preserves the decision with only Task Board acknowledged. Exact replay converges. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-258 Write acceptance tests for interrupted input uploads
 - **WHEN** admission or one of several file uploads is interrupted and the page reloads
 - **THEN** failing-first tests require the system to resume the same slots and reject mismatched reselected files before publication
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-259. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — After interrupted admission and transfer, matching inputs reuse file slots and changed files are rejected. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-259 Resume interrupted input uploads
 - **WHEN** T-258 has failing-first proof
 - **THEN** resume the same slots and reject mismatched reselected files before publication
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-258, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — After interrupted admission and transfer, matching inputs reuse file slots and changed files are rejected. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-260 Write acceptance tests for job filters during navigation
 - **WHEN** list responses or pagination finish out of order or a user returns with Back
 - **THEN** failing-first tests require the system to show only rows and errors for the active filters and restore them on navigation
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-261. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Delayed rows cannot replace newer filters. Back and direct navigation restore the active query. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-261 Keep the latest job filter and navigation state
 - **WHEN** T-260 has failing-first proof
 - **THEN** show only rows and errors for the active filters and restore them on navigation
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-260, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Delayed rows cannot replace newer filters. Back and direct navigation restore the active query. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-262 Write acceptance tests for task changes during live subscription
 - **WHEN** one change occurs between snapshot retrieval and live subscription or refreshes overlap
 - **THEN** failing-first tests require the system to show the latest task without waiting for another event or letting an older response regress it
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-263. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — The cursor precedes the snapshot and delayed task detail cannot overwrite a newer response. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-263 Close the task event subscription gap
 - **WHEN** T-262 has failing-first proof
 - **THEN** show the latest task without waiting for another event or letting an older response regress it
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-262, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — The cursor precedes the snapshot and delayed task detail cannot overwrite a newer response. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-264 Write acceptance tests for a complete operator queue
 - **WHEN** the only actionable job is beyond the first 100 rows or belongs to the worker
 - **THEN** failing-first tests require the system to surface poster and worker obligations, expose incomplete reads and never claim an empty queue on partial data
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-265. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — The 101st job and worker decisions appear in My Work. Partial reads retain visible warnings. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-265 Make My Work complete across both roles
 - **WHEN** T-264 has failing-first proof
 - **THEN** surface poster and worker obligations, expose incomplete reads and never claim an empty queue on partial data
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-264, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — The 101st job and worker decisions appear in My Work. Partial reads retain visible warnings. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-266 Write acceptance tests for unavailable and zero balances
 - **WHEN** balance lookup fails or returns malformed data during selection or bidding
 - **THEN** failing-first tests require the system to avoid decisions based on invented balances and retain genuine zero as valid
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-267. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Missing or malformed balances stop model decisions and genuine zero remains valid. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-267 Distinguish unavailable balances from zero
 - **WHEN** T-266 has failing-first proof
 - **THEN** avoid decisions based on invented balances and retain genuine zero as valid
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-266, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Missing or malformed balances stop model decisions and genuine zero remains valid. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-268 Write acceptance tests for consistent Task Board counts
 - **WHEN** publication overlaps a health request
 - **THEN** failing-first tests require the system to return total_tasks equal to the sum of all reported status counts from one snapshot
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-269. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — The grouped snapshot determines both health counts and the total. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-269 Read consistent Task Board health counts
 - **WHEN** T-268 has failing-first proof
 - **THEN** return total_tasks equal to the sum of all reported status counts from one snapshot
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-268, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — The grouped snapshot determines both health counts and the total. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-270 Write acceptance tests for Bank cleanup after failed startup
 - **WHEN** registration or lifespan fails after clients open
 - **THEN** failing-first tests require the system to close every initialized resource exactly once even when startup fails
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-271. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Bank clients close exactly once after registration failure, a running exception and normal exit. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-271 Close partially initialized Bank clients
 - **WHEN** T-270 has failing-first proof
 - **THEN** close every initialized resource exactly once even when startup fails
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-270, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Bank clients close exactly once after registration failure, a running exception and normal exit. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-272 Write acceptance tests for decision summaries and financial consequences
 - **WHEN** a poster or worker opens a job at a decision point
 - **THEN** failing-first tests require the system to show actor, role, current decision, applicable deadline and financial consequence ahead of secondary activity
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-273. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Review role, deadline, accepted price and payment state appear at all three tested widths. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-273 Put the next decision and its consequences first
 - **WHEN** T-272 has failing-first proof
 - **THEN** show actor, role, current decision, applicable deadline and financial consequence ahead of secondary activity
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-272, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Review role, deadline, accepted price and payment state appear at all three tested widths. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-274 Write acceptance tests for draft and focus continuity
 - **WHEN** live data changes while a person is entering a bid, dispute, feedback or rebuttal
 - **THEN** failing-first tests require the system to preserve compatible input, focus and selection without permitting stale mutations
-- **Status:** IN PROGRESS — regression reproduced and focused checks passed for T-275. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Live refresh retains compatible drafts, focus and selection and removes ineligible actions. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
 
 #### Scenario: T-275 Preserve drafts and focus on live refresh
 - **WHEN** T-274 has failing-first proof
 - **THEN** preserve compatible input, focus and selection without permitting stale mutations
 - **AND** focused regression checks and root `just ci-quiet` pass
-- **Status:** IN PROGRESS — depends on T-274, repair applied and focused checks passed. Awaiting root CI.
+- **Status:** CLOSED 2026-12-12 — Live refresh retains compatible drafts, focus and selection and removes ineligible actions. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).

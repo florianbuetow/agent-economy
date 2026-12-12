@@ -144,3 +144,20 @@ The live recovery fixture drops replies only after the actual HTTP request succe
 - Court and DB Gateway reproduced three and two failures respectively before repair. Court's 16 focused checks and Gateway's 15 focused checks passed. Both service-level `just ci-quiet` runs exited 0. Coverage includes delayed judges, cancellation, refreshed evidence, expired or superseded ownership, conflicting feedback and retained delivery acknowledgments.
 - UI's `tests/unit/test_t248_t258_input_posting_recovery.py` passed all four cases. The original lost-response path failed to produce the saved job link. The independent review caught a remaining lost-admission window, so the file journal now precedes admission. The 22 existing posting recovery checks, one existing input posting check and the two-tab deleted-source scenario passed.
 - The verification copy uses the same normal PATH and independent environments. The Task Board formatting and concurrent upload case were included before Task Board CI. The Court acknowledgment test and UI changes were included before those service stages. The repeated repository PATH scan reported zero findings.
+
+## Integrated acceptance · 12 December 2026
+
+All 34 changed files at `09e8bae` matched the isolated verification copy byte for byte. The first run exposed a session-scoped Playwright fixture that kept an event loop active for later UI modules. Reusing the module-scoped browser fixture fixed the failure. The affected sequence passed 21/21, then independent UI CI passed. The second run hit two five-second readiness timeouts in the Court process-restart tests. Both passed unchanged in isolation and inside the final full run. No timeout or assertion was relaxed.
+
+The final root `just ci-quiet` exited **0** with the following output excerpts.
+
+```text
+1029 passed, 3 skipped, 124 deselected, 1 warning in 18.86s
+334 passed in 9.72s
+504 passed, 7 warnings in 654.63s (0:10:54)
+425 passed in 414.37s (0:06:54)
+124 passed in 151.42s (0:02:31)
+✓ Full CI passed (libs + services + agents + tools + integration + ui-e2e + e2e)
+```
+
+The 124 cases deselected by the agents' non-E2E phase ran in the final live phase. Three external API-key checks for OpenAI, Mistral and LM Studio were skipped by the existing suite. All seven service pipelines passed, followed by 540 per-service integration tests, 504 cross-service and runtime checks, 425 UI browser tests and 124 live end-to-end tests. This closes T-235/T-236 and T-248 through T-275 only.
