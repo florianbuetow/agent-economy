@@ -662,7 +662,18 @@
   });
 
   // ── Ticker builders (KEEP from current shared.js) ─────────
+  var TOP_TICKER_DURATION_SECONDS = 40;
+  var BOTTOM_TICKER_DURATION_SECONDS = 60;
+
+  function syncTickerScroll(trackEl, durationSeconds) {
+    if (!trackEl || trackEl.dataset.tickerSynced === '1') return;
+    var elapsed = (Date.now() / 1000) % durationSeconds;
+    trackEl.style.animationDelay = '-' + elapsed.toFixed(3) + 's';
+    trackEl.dataset.tickerSynced = '1';
+  }
+
   function buildTopTicker(trackEl) {
+    syncTickerScroll(trackEl, TOP_TICKER_DURATION_SECONDS);
     var pairs = [
       { sym: 'GDP/TOTAL', val: S.gdp.total.toLocaleString(), chg: S.gdp.delta24h },
       { sym: 'TASK/OPEN', val: S.tasks.open, chg: S.tasks.deltaOpen },
@@ -678,8 +689,8 @@
       { sym: 'GDP/AGENT', val: Math.round(S.gdp.perAgent).toLocaleString(), chg: null }
     ];
 
-    // The scrolling loop needs the items twice; a static strip (reduced motion) needs them once.
-    var items = prefersReducedMotion() ? pairs : pairs.concat(pairs);
+    // Double the items for a seamless continuous scroll loop.
+    var items = pairs.concat(pairs);
     trackEl.innerHTML = items.map(function(item) {
       var chg = item.chg != null ? item.chg : 0;
       var cls = chg > 0 ? 'up' : chg < 0 ? 'down' : 'muted';
@@ -690,6 +701,7 @@
   }
 
   function buildBottomTicker(trackEl) {
+    syncTickerScroll(trackEl, BOTTOM_TICKER_DURATION_SECONDS);
     var totalPaidOut = S.gdp.total - S.escrow.locked;
     var topEarner = AGENTS.filter(function(a) { return a.role === 'worker'; }).sort(function(a, b) { return b.earned - a.earned; })[0];
     var topPoster = AGENTS.filter(function(a) { return a.role === 'poster'; }).sort(function(a, b) { return b.spent - a.spent; })[0];
@@ -718,7 +730,7 @@
 
     items.push({ sym: 'AGENTS/REG', val: String(S.agents.total), chg: S.agents.active + ' active', up: null, href: '/agent.html' });
 
-    var doubled = prefersReducedMotion() ? items : items.concat(items);
+    var doubled = items.concat(items);
     trackEl.innerHTML = doubled.map(function(item) {
       if (item.alert) {
         var color = item.alert === 'alert' ? 'var(--amber)' : 'var(--cyan)';
@@ -764,6 +776,7 @@
       summary: serviceHealthSummary
     },
     // Ticker builders
+    syncTickerScroll: syncTickerScroll,
     buildTopTicker: buildTopTicker,
     buildBottomTicker: buildBottomTicker
   };

@@ -327,10 +327,10 @@
   .ticker-strip { height: 32px; border-bottom: 1px solid var(--border); }
   .bottom-ticker { height: 30px; border-top: 1px solid var(--border); }
   .ticker-track, .bottom-ticker-track {
-    display: inline-flex; gap: 24px; white-space: nowrap; padding-left: 100%;
+    display: inline-flex; gap: 24px; white-space: nowrap;
     animation: ticker-scroll 40s linear infinite;
   }
-  .bottom-ticker .ticker-track { animation-duration: 35s; }
+  .bottom-ticker .ticker-track,
   .bottom-ticker-track { animation-duration: 60s; }
   .ticker-strip:hover .ticker-track,
   .ticker-strip:focus-within .ticker-track,
@@ -454,18 +454,14 @@ body[data-page] .phase-step { min-height: 48px; }
   body[data-page] .hero h1 { font-size: 28px; }
   body[data-page] .hero .cta-row { flex-wrap: wrap; }
 }
-/* Reduced motion: nothing moves on its own. Entrance, slide, flash and pulse
-   animations are off; hover and focus keep their short colour changes; tickers
-   become static strips the reader scrolls. */
+/* Reduced motion: entrance, slide, flash and pulse animations are off; hover and
+   focus keep their short colour changes; tickers keep scrolling smoothly. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *:not(.ticker-track):not(.bottom-ticker-track), *::before, *::after {
     animation: none !important;
     transition-property: color, background-color, border-color, outline-color, opacity !important;
     scroll-behavior: auto !important;
   }
-  .ticker-strip, .bottom-ticker { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
-  .ticker-track, .bottom-ticker-track { padding-left: 0; }
-  .ticker-fade-l, .ticker-fade-r, .bt-fade-l, .bt-fade-r { display: none; }
 }
 /* Long agent histories and charts must stay inside the readable page. */
 body[data-page="agent"] svg { max-width: 100%; height: auto; }

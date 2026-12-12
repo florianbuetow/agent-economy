@@ -18,10 +18,8 @@
     return typeof ATE.setVisibleInterval === 'function' ? ATE.setVisibleInterval(fn, ms) : setInterval(fn, ms);
   }
 
-  // Tickers scroll as a doubled stream; with reduced motion they are a static strip rendered once.
-  function tickerCopies() {
-    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 2;
-  }
+  // Tickers always scroll as a doubled stream for seamless looping.
+  var TICKER_COPIES = 2;
 
   function upClass(up) {
     return up === true ? 'up' : up === false ? 'down' : 'muted';
@@ -31,8 +29,7 @@
     var track = document.getElementById('ticker-track');
     if (!track) return;
     ATE.buildTopTicker(track);
-    // When the stream is rendered twice for the seamless scroll, expose it once.
-    if (tickerCopies() !== 2) return;
+    // The stream is rendered twice for the seamless scroll; expose only the first copy to AT.
     var items = track.querySelectorAll('.ticker-item');
     for (var i = items.length / 2; i < items.length; i++) {
       items[i].setAttribute('aria-hidden', 'true');
@@ -220,8 +217,11 @@
   function updateNewsTrack() {
     var track = document.getElementById('news-track');
     if (!track) return;
+    if (typeof ATE.syncTickerScroll === 'function') {
+      ATE.syncTickerScroll(track, 60);
+    }
     var news = newsItems();
-    var copies = tickerCopies();
+    var copies = TICKER_COPIES;
     var items = track.querySelectorAll('.bt-item');
     if (items.length !== news.length * copies) {
       // A second copy (seamless scroll only) is hidden from assistive tech.
@@ -256,7 +256,7 @@
       { val: Math.round(S.gdp.perAgent).toLocaleString(), chg: null }
     ];
     var items = track.querySelectorAll('.ticker-item');
-    var copies = tickerCopies();
+    var copies = TICKER_COPIES;
     if (items.length !== pairs.length * copies) { buildTopTicker(); return; }
     for (var i = 0; i < pairs.length; i++) {
       var p = pairs[i];
