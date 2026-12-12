@@ -63,6 +63,16 @@ async def release_judging_lease(claim_id: str, request: Request) -> JSONResponse
     return JSONResponse(status_code=200, content=result)
 
 
+@router.post("/claims/{claim_id}/judging-lease/renew")
+async def renew_judging_lease(claim_id: str, request: Request) -> JSONResponse:
+    """Extend the caller's live judging lease."""
+    data = parse_json_body(await request.body())
+    validate_required_fields(data, ["lease_id", "lease_seconds"])
+    lease_seconds = _strict_int(data, "lease_seconds", 1, 86400)
+    result = _ruling_writer().renew_judging_lease(claim_id, str(data["lease_id"]), lease_seconds)
+    return JSONResponse(status_code=200, content=result)
+
+
 @router.post("/claims/{claim_id}/decision", status_code=201)
 async def claim_decision(claim_id: str, request: Request) -> JSONResponse:
     """Persist the judged decision before any delivery (compare-and-set)."""

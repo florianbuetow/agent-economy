@@ -213,6 +213,16 @@ class InMemoryDisputeStore:
             if dispute_id not in self._state.decisions:
                 row["status"] = "rebuttal_pending"
 
+    def renew_judging_lease(self, dispute_id: str, lease_id: str, lease_seconds: int) -> None:
+        with self._state.lock:
+            self._require_lease(dispute_id, lease_id)
+            lease = self._state.leases[dispute_id]
+            if lease["expires"] <= datetime.now(UTC):
+                raise ServiceError(
+                    "ruling_lease_lost", "The judging lease already expired", 409, {}
+                )
+            lease["expires"] = datetime.now(UTC) + timedelta(seconds=lease_seconds)
+
     def claim_decision(
         self,
         dispute_id: str,

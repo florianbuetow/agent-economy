@@ -11,7 +11,6 @@ routers/conftest.py) keep working unchanged for every coordinator too.
 
 from __future__ import annotations
 
-import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
@@ -219,16 +218,13 @@ class TaskManager:
 
     async def get_stats(self) -> dict[str, Any]:
         """Return aggregate task statistics for health reporting."""
-        total_tasks, status_counts = await asyncio.gather(
-            store_read(self._store.count_tasks),
-            store_read(self._store.count_tasks_by_status),
-        )
+        status_counts = await store_read(self._store.count_tasks_by_status)
         counts: dict[str, int] = dict.fromkeys(VALID_STATUSES, 0)
         for status_val, count in status_counts.items():
             if status_val in counts:
                 counts[status_val] = int(count)
         return {
-            "total_tasks": total_tasks,
+            "total_tasks": sum(counts.values()),
             "tasks_by_status": counts,
         }
 

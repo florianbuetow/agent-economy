@@ -99,7 +99,11 @@ class ReviewLoop:
         """Single-answer workloads (math): compare the answer with the solutions."""
         submitted_answer = _payload_answer(payload)
         if submitted_answer == "":
-            submitted_answer = await self._fetch_submitted_answer_from_assets(task_id)
+            answer = await self._fetch_submitted_answer_from_assets(task_id)
+            try:
+                submitted_answer = answer.decode("utf-8").strip()
+            except UnicodeDecodeError:
+                return "dispute_task", "The submitted math answer is not valid UTF-8 text."
         if check_answer(submitted_answer, raw_task.solutions):
             return "approve_task", None
         return (
@@ -139,7 +143,7 @@ class ReviewLoop:
             return "approve_task", None
         return "dispute_task", verdict.reason
 
-    async def _fetch_submitted_answer_from_assets(self, task_id: str) -> str:
+    async def _fetch_submitted_answer_from_assets(self, task_id: str) -> bytes:
         """Read the submitted answer from the worker's uploaded asset.
 
         The real Task Board API has no ``submitted_answer``/``submission``/
@@ -152,7 +156,7 @@ class ReviewLoop:
         """
         assets = await self._agent.list_assets(task_id)
         if not assets:
-            return ""
+            return b""
 
         latest = _asset_projection(assets[-1])
         asset_id = latest.get("asset_id")
@@ -160,7 +164,7 @@ class ReviewLoop:
             raise ValueError("asset_id must be a nonempty string")
 
         content = await self._agent.download_asset(task_id, asset_id)
-        return _asset_content(content).decode("utf-8").strip()
+        return _asset_content(content)
 
     async def run(self, interval_seconds: int, retry_backoff_seconds: int) -> None:
         """Continuously review submitted tasks for this poster."""

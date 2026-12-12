@@ -18,6 +18,7 @@
     selectedUpload: null,  // { file, key } chosen by the worker, kept across re-renders
     feedbackSent: {},
     sseSource: null,
+    detailGeneration: 0,
     documentsAnchorApplied: false,
     documentsSignature: null,
     inputs: { taskId: null, status: 'idle', manifest: null },
@@ -27,7 +28,8 @@
     taskListError: '',
     balance: null,
     taskFilter: { status: '', scope: 'all' },
-    needsAction: { status: 'idle', bids: [], reviews: [], error: '' }
+    taskListGeneration: 0,
+    needsAction: { status: 'idle', groups: [], incomplete: false }
   };
   var TASK_LIST_PAGE_SIZE = 25;
 
@@ -394,7 +396,7 @@
 
     // Action buttons (only for poster, only if submitted)
     if (isMyTask && task.status === 'submitted') {
-      html += '<div class="review-actions">' +
+      html += '<div class="review-actions" id="review-actions" tabindex="-1">' +
         '<button class="btn btn-green" id="btn-approve">&#10003; Approve &mdash; Release Payout</button>' +
         '<button class="btn btn-red" id="btn-dispute-show">&#10007; Dispute</button>' +
         '</div>';
@@ -756,27 +758,28 @@
 
   function renderNeedsAction() {
     var panel = state.needsAction;
-    var html = '<div class="card" id="needs-action"><div class="card-header"><h2 class="card-label">Needs my action</h2></div>' +
-      '<div class="card-body no-pad">';
+    var html = '<div class="card" id="needs-action"><div class="card-header">' +
+      '<h2 class="card-label">My Work</h2><span class="card-note">Needs my action</span></div>' +
+      '<div class="card-body no-pad" aria-live="polite">';
     if (!state.myAgentId) {
       html += '<div class="task-list-state">The operator account could not be identified, so your tasks cannot be shown.</div>';
-    } else if (panel.status === 'loading' || panel.status === 'idle') {
+    } else if (panel.status !== 'ready') {
       html += '<div class="task-list-state">Checking your tasks...</div>';
-    } else if (panel.status === 'error') {
-      html += '<div class="task-list-state is-error">' + esc(panel.error) + '</div>';
-    } else if (panel.bids.length === 0 && panel.reviews.length === 0) {
-      html += '<div class="task-list-state">Nothing needs your action right now.</div>';
     } else {
-      if (panel.bids.length > 0) {
-        html += '<div class="needs-action-group">Bids waiting for you to accept</div>';
-        panel.bids.forEach(function(task) {
-          html += taskRow(task, task.bid_count + (task.bid_count === 1 ? ' bid' : ' bids'));
+      if (panel.incomplete) {
+        html += '<div class="task-list-state is-error">Some tasks could not be loaded. ' +
+          '<button class="btn" id="retry-my-work">Check again</button></div>';
+      } else if (!panel.groups.length) {
+        html += '<div class="task-list-state">Nothing needs your action right now.</div>';
+      }
+      panel.groups.forEach(function(group) {
+        html += '<div class="needs-action-group">' + esc(group.label) + '</div>';
+        group.tasks.forEach(function(task) {
+          var meta = group.role;
+          if (task.status === 'open') meta += ' · ' + task.bid_count + (task.bid_count === 1 ? ' bid' : ' bids');
+          html += taskRow(task, meta);
         });
-      }
-      if (panel.reviews.length > 0) {
-        html += '<div class="needs-action-group">Deliveries waiting for your review</div>';
-        panel.reviews.forEach(function(task) { html += taskRow(task, ''); });
-      }
+      });
     }
     return html + '</div></div>';
   }
@@ -821,20 +824,28 @@
         loadTaskPage(state.taskList.length);
       });
     }
-    var statusSelect = document.getElementById('task-filter-status');
-    if (statusSelect) {
-      statusSelect.addEventListener('change', function() {
-        state.taskFilter.status = this.value;
-        loadTaskPage(0);
+    var retry = document.getElementById('retry-my-work');
+    if (retry) retry.addEventListener('click', loadNeedsAction);
+    ['status', 'scope'].forEach(function(key) {
+      document.getElementById('task-filter-' + key).addEventListener('change', function() {
+        var url = new URL(window.location.href);
+        if (!this.value || this.value === 'all') url.searchParams.delete(key);
+        else url.searchParams.set(key, this.value);
+        window.history.pushState(null, '', url);
+        loadFilteredJobs();
       });
-    }
-    var scopeSelect = document.getElementById('task-filter-scope');
-    if (scopeSelect) {
-      scopeSelect.addEventListener('change', function() {
-        state.taskFilter.scope = this.value;
-        loadTaskPage(0);
-      });
-    }
+    });
+  }
+
+  function loadFilteredJobs() {
+    var params = new URLSearchParams(window.location.search);
+    var status = params.get('status');
+    var scope = params.get('scope');
+    state.taskFilter.status = STATUS_FILTER_OPTIONS.some(function(item) { return item[0] === status; }) ? status : '';
+    state.taskFilter.scope = state.myAgentId && (scope === 'worker' || scope === 'poster') ? scope : 'all';
+    state.taskList = [];
+    state.taskListTotal = 0;
+    return loadTaskPage(0);
   }
 
   function taskListQuery(offset) {
@@ -848,6 +859,7 @@
   }
 
   async function loadTaskPage(offset) {
+    var generation = ++state.taskListGeneration;
     state.taskListStatus = 'loading';
     state.taskListError = '';
     updateView();
@@ -858,47 +870,76 @@
       if (!Array.isArray(data.tasks) || !Number.isSafeInteger(data.total_count)) {
         throw new Error('The job list came back in an unexpected format. Reload the page to try again.');
       }
+      if (generation !== state.taskListGeneration) return;
       state.taskList = offset === 0 ? data.tasks : state.taskList.concat(data.tasks);
       state.taskListTotal = data.total_count;
       state.taskListStatus = 'ready';
     } catch (error) {
+      if (generation !== state.taskListGeneration) return;
       state.taskListStatus = 'error';
       state.taskListError = error instanceof Error ? error.message : 'The job list could not be loaded.';
     }
     updateView();
   }
 
-  async function fetchOperatorTasks(status) {
-    var query = new URLSearchParams({ poster_id: state.myAgentId, status: status, limit: '100' });
-    var response = await fetch('/api/tasks?' + query.toString());
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    var data = await response.json();
-    if (!Array.isArray(data.tasks)) throw new Error('malformed response');
-    return data.tasks;
+  async function fetchOperatorTasks(role, status, label) {
+    var query = new URLSearchParams({ status: status, limit: '100' });
+    query.set(role + '_id', state.myAgentId);
+    var tasks = [];
+    var seen = new Set();
+    var offset = 0;
+    var incomplete = false;
+    try {
+      do {
+        query.set('offset', String(offset));
+        var response = await fetch('/api/tasks?' + query.toString());
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        var data = await response.json();
+        if (!Array.isArray(data.tasks) || !Number.isSafeInteger(data.total_count) ||
+            data.total_count < 0 || (!data.tasks.length && offset < data.total_count)) {
+          throw new Error('Incomplete job list');
+        }
+        for (var task of data.tasks) {
+          if (!task.task_id || seen.has(task.task_id)) throw new Error('Job list changed');
+          seen.add(task.task_id);
+          if (status === 'open' && !(task.bid_count > 0)) continue;
+          if (status === 'disputed') {
+            // The list does not expose whether the worker has already responded.
+            try {
+              var detail = await fetch('/api/tasks/' + encodeURIComponent(task.task_id));
+              if (!detail.ok) throw new Error('Dispute unavailable');
+              var current = await detail.json();
+              if (current.task_id !== task.task_id || !isWorker(current) || !workerCanRebut(current)) continue;
+            } catch (_error) {
+              incomplete = true;
+              continue;
+            }
+          }
+          tasks.push(task);
+        }
+        offset += data.tasks.length;
+      } while (offset < data.total_count);
+    } catch (_error) {
+      incomplete = true;
+    }
+    return { role: role === 'poster' ? 'Poster' : 'Worker', label: label, tasks: tasks, incomplete: incomplete };
   }
 
   async function loadNeedsAction() {
-    if (!state.myAgentId) {
-      state.needsAction = { status: 'ready', bids: [], reviews: [], error: '' };
-      updateView();
-      return;
-    }
+    if (!state.myAgentId) return;
     state.needsAction.status = 'loading';
     updateView();
-    try {
-      var results = await Promise.all([fetchOperatorTasks('open'), fetchOperatorTasks('submitted')]);
-      state.needsAction = {
-        status: 'ready',
-        bids: results[0].filter(function(task) { return Number.isInteger(task.bid_count) && task.bid_count > 0; }),
-        reviews: results[1],
-        error: ''
-      };
-    } catch (_error) {
-      state.needsAction = {
-        status: 'error', bids: [], reviews: [],
-        error: 'Your tasks could not be loaded. Reload the page to try again.'
-      };
-    }
+    var groups = await Promise.all([
+      fetchOperatorTasks('poster', 'open', 'Bids waiting for you to accept'),
+      fetchOperatorTasks('worker', 'accepted', 'Work to deliver'),
+      fetchOperatorTasks('poster', 'submitted', 'Deliveries waiting for your review'),
+      fetchOperatorTasks('worker', 'disputed', 'Disputes awaiting your response')
+    ]);
+    state.needsAction = {
+      status: 'ready',
+      groups: groups.filter(function(group) { return group.tasks.length; }),
+      incomplete: groups.some(function(group) { return group.incomplete; })
+    };
     updateView();
   }
 
@@ -1289,9 +1330,11 @@
       panelTitle.textContent = 'Browse Jobs';
       statusEl.textContent = 'ALL';
       statusEl.className = 'status-badge status-open';
+      var focusedId = content.contains(document.activeElement) && document.activeElement.id;
       content.innerHTML = renderTaskBrowser();
       renderDocuments(null);
       bindTaskBrowser();
+      if (focusedId && document.getElementById(focusedId)) document.getElementById(focusedId).focus({preventScroll: true});
       return;
     }
 
@@ -1354,6 +1397,37 @@
     });
   }
 
+  function decisionSummary(task) {
+    var deadlines = task.deadlines || {};
+    var deadline = null;
+    var action = null;
+    if (task.status === 'open') {
+      deadline = isPoster(task) ? ['Selection closes', deadlines.acceptance_deadline] :
+        ['Bidding closes', deadlines.bidding_deadline];
+      if (isPoster(task) && task.bid_count > 0) action = ['task-section-1', 'Compare bids'];
+      if (state.myAgentId && !isPoster(task)) action = ['f-bid-amount', 'Enter a bid'];
+    } else if (task.status === 'accepted') {
+      deadline = ['Delivery due', deadlines.execution_deadline];
+      if (isWorker(task)) action = ['f-upload-file', 'Deliver work'];
+    } else if (task.status === 'submitted') {
+      deadline = ['Review closes', deadlines.review_deadline];
+      if (isPoster(task)) action = ['review-actions', 'Review delivery'];
+    } else if (isWorker(task) && workerCanRebut(task)) {
+      action = ['f-rebuttal', 'Respond to dispute'];
+    } else if (feedbackForm(task)) {
+      action = ['f-feedback-rating', 'Leave feedback'];
+    }
+    var facts = '<strong>' + esc(statusBadge(task).text) + '</strong>';
+    if (deadline) facts += ' · ' + deadline[0] + ' ' + deadlineValue(deadline[1], 'Unavailable');
+    var price = Number.isSafeInteger(task.accepted_price) ? ' · Accepted price ' + task.accepted_price + ' &copy;' : '';
+    var link = action && !state.pendingIntent ?
+      '<a class="btn btn-cyan" href="#' + action[0] + '">' + action[1] + '</a>' : '';
+    return '<p class="decision-facts">' + facts + '</p>' +
+      '<p>Offered reward ' + esc(String(task.reward)) + ' &copy;' + price + ' · ' + esc(paymentText(task)) + '</p>' +
+      '<div class="decision-links">' + link +
+      '<a class="agent-link" href="#documents">Input files and uploaded outputs</a></div>';
+  }
+
   function taskOrientation(task) {
     var role = isPoster(task) ? 'Poster' : isWorker(task) ? 'Assigned worker' :
       state.myAgentId && task.status === 'open' ? 'Potential bidder' : 'Observer';
@@ -1378,7 +1452,7 @@
       '<h1>' + esc(task.title) + '</h1><p><strong>Acting as:</strong> ' +
       (state.myAgentId ? agentLink(state.myAgentId, state.myAgentId) : 'Identity unavailable') +
       ' · ' + role + '</p><p><strong>What happens now:</strong> ' + next + '</p>' +
-      '<p><a class="agent-link" href="#documents">Input files and uploaded outputs</a></p></section>';
+      decisionSummary(task) + '</section>';
   }
 
   function disputeWaitingText(task) {
@@ -1419,14 +1493,19 @@
 
   // A live refresh re-renders the overview; typed text and an open dispute form survive it.
   function captureFormState(root) {
-    var saved = { values: {}, disputeOpen: false, focusId: null };
+    var saved = { values: {}, disputeOpen: false, focusId: null, selection: null };
     root.querySelectorAll('[data-preserve]').forEach(function(element) {
       if (element.id) saved.values[element.id] = element.value;
     });
     var disputeForm = document.getElementById('dispute-form');
     saved.disputeOpen = Boolean(disputeForm && disputeForm.style.display === 'block');
     var active = document.activeElement;
-    if (active && active.id && root.contains(active)) saved.focusId = active.id;
+    if (active && active.id && root.contains(active)) {
+      saved.focusId = active.id;
+      if (active.hasAttribute('data-preserve') && typeof active.selectionStart === 'number') {
+        saved.selection = [active.selectionStart, active.selectionEnd, active.selectionDirection];
+      }
+    }
     return saved;
   }
 
@@ -1439,7 +1518,14 @@
     if (disputeForm && saved.disputeOpen) disputeForm.style.display = 'block';
     if (saved.focusId) {
       var focused = document.getElementById(saved.focusId);
-      if (focused) focused.focus();
+      if (focused) {
+        focused.focus({preventScroll: true});
+        if (saved.selection) focused.setSelectionRange.apply(focused, saved.selection);
+      } else if (Object.prototype.hasOwnProperty.call(saved.values, saved.focusId)) {
+        var overview = document.getElementById('task-orientation');
+        overview.setAttribute('tabindex', '-1');
+        overview.focus();
+      }
     }
   }
 
@@ -1700,7 +1786,7 @@
   }
 
   // ── Data fetching ──────────────────────────────────────────
-  async function loadAuthorizedOpenBids(task) {
+  async function loadAuthorizedOpenBids(task, generation) {
     if (task.status !== 'open' || task.poster.agent_id !== state.myAgentId) return;
     try {
       var response = await fetch('/api/proxy/tasks/' + encodeURIComponent(task.task_id) + '/bids');
@@ -1709,10 +1795,12 @@
       if (data.task_id !== task.task_id || !Array.isArray(data.bids)) {
         throw new Error('Authorized bid response is malformed');
       }
+      if (generation !== state.detailGeneration) return;
       task.bids = data.bids;
       state.bidLoadStatus = 'ready';
       state.bidLoadError = '';
     } catch (error) {
+      if (generation !== state.detailGeneration) return;
       task.bids = [];
       state.bidLoadStatus = 'error';
       state.bidLoadError = error instanceof Error ? error.message : 'Authorized bid request failed';
@@ -1720,17 +1808,21 @@
   }
 
   async function refreshTaskData(taskId) {
+    var generation = ++state.detailGeneration;
     try {
       var resp = await fetch('/api/tasks/' + encodeURIComponent(taskId));
       if (resp.ok) {
-        state.task = await resp.json();
+        var task = await resp.json();
+        if (generation !== state.detailGeneration) return false;
+        state.task = task;
         if (!state.phaseChosen) state.currentPhase = taskStatusToPhase(state.task);
         state.bidLoadStatus = 'idle';
         state.bidLoadError = '';
         if (state.task.status === 'open' && state.task.poster.agent_id === state.myAgentId) {
           state.bidLoadStatus = 'loading';
           updateView();
-          await loadAuthorizedOpenBids(state.task);
+          await loadAuthorizedOpenBids(task, generation);
+          if (generation !== state.detailGeneration) return false;
         }
         updateView();
         return true;
@@ -1742,17 +1834,8 @@
   }
 
   // ── SSE ────────────────────────────────────────────────────
-  async function connectTaskSSE(taskId) {
-    if (state.sseSource) {
-      state.sseSource.close();
-    }
-    var cursor = 0;
-    try {
-      var latest = await ATE.fetchEvents(1);
-      if (latest && Number.isSafeInteger(latest.newest_event_id)) cursor = latest.newest_event_id;
-    } catch (_error) {
-      cursor = 0;
-    }
+  function connectTaskSSE(taskId, cursor) {
+    if (state.sseSource) state.sseSource.close();
     state.sseSource = ATE.connectSSE(function(event) {
       if (event.task_id === taskId) {
         refreshTaskData(taskId);
@@ -1775,12 +1858,12 @@
     scroll.insertBefore(div, scroll.firstChild);
   }
 
-  async function loadHistoricalEvents(taskId) {
+  async function loadHistoricalEvents(taskId, cursor) {
     try {
       var response = await fetch('/api/events?limit=50&task_id=' + encodeURIComponent(taskId));
       if (!response.ok) throw new Error('HTTP ' + response.status);
       var data = await response.json();
-      var events = (data.events || []).filter(function(e) { return e.task_id === taskId; });
+      var events = (data.events || []).filter(function(e) { return e.task_id === taskId && e.event_id <= cursor; });
       events.reverse(); // oldest first so newest ends up on top
       events.forEach(addRealFeedEvent);
     } catch (e) {
@@ -1859,14 +1942,18 @@
     if (state.mode === 'view') {
       state.pendingIntent = readIntent(taskId);
       updateView();
+      // Events committed during the detail read must be replayed by the stream.
+      var latest = await ATE.fetchEvents(1);
+      var cursor = latest && Number.isSafeInteger(latest.newest_event_id) ? latest.newest_event_id : 0;
       await refreshTaskData(taskId);
-      await loadHistoricalEvents(taskId);
-      connectTaskSSE(taskId);
+      await loadHistoricalEvents(taskId, cursor);
+      connectTaskSSE(taskId, cursor);
       // shared.js may provide a timer that pauses while the tab is hidden.
       if (typeof ATE.setVisibleInterval === 'function') ATE.setVisibleInterval(updateCountdowns, 1000);
       else window.setInterval(updateCountdowns, 1000);
     } else if (state.mode === 'list') {
-      await Promise.all([loadTaskPage(0), loadNeedsAction()]);
+      window.addEventListener('popstate', loadFilteredJobs);
+      await Promise.all([loadFilteredJobs(), loadNeedsAction()]);
     } else {
       await loadOperatorBalance();
       await ATE.TaskPosting.ready();

@@ -771,6 +771,11 @@ bytes are received.
 
 `content_hash` is the SHA-256 hex digest of the uploaded bytes, computed server-side.
 
+When `Idempotency-Key` is present, an exact filename, canonical media type, size,
+and content replay returns the stored asset. A changed replay consumes and validates
+the request body, returns `409 upload_operation_conflict`, and does not replace the
+stored artifact.
+
 **Errors:**
 
 | Status | Code                             | Description |
@@ -782,6 +787,7 @@ bytes are received.
 | 404    | `task_not_found`                | No task with this `task_id` |
 | 409    | `invalid_status`                | Task is not in ACCEPTED status |
 | 409    | `task_version_conflict`         | Task status or lifecycle version changed during upload |
+| 409    | `upload_operation_conflict`     | The idempotency key was already used for different upload content |
 | 413    | `file_too_large`                | File exceeds `assets.max_file_size` |
 | 409    | `too_many_assets`               | Max assets per task reached |
 | 502    | `identity_service_unavailable`  | Cannot reach Identity service |

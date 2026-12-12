@@ -352,6 +352,12 @@ class DisputeDbClient:
             f"/court/claims/{dispute_id}/judging-lease/release", {"lease_id": lease_id}
         )
 
+    def renew_judging_lease(self, dispute_id: str, lease_id: str, lease_seconds: int) -> None:
+        self._ruling_post(
+            f"/court/claims/{dispute_id}/judging-lease/renew",
+            {"lease_id": lease_id, "lease_seconds": lease_seconds},
+        )
+
     def claim_decision(
         self,
         dispute_id: str,

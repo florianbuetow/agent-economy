@@ -695,6 +695,12 @@ class AssetManager:
             )
             existing = await store_read(self._store.get_asset, f"asset-{artifact_uuid}", task_id)
             if existing is not None and existing.get("uploader_id") == signer_id:
+                await self._verify_ready_upload_replay(
+                    existing=existing,
+                    request=request,
+                    limits=limits,
+                    canonical_media_type=False,
+                )
                 return self._asset_response(existing)
         lifecycle_version = await self._check_upload_eligibility(task_id, signer_id)
         remaining_quota = self._remaining_quota_bytes(signer_id, quota)
@@ -935,6 +941,63 @@ class AssetManager:
     def _discard_staging(self, staging_name: str) -> None:
         self._delete_storage_key(f".staging/{staging_name}")
 
+    async def _verify_ready_upload_replay(
+        self,
+        *,
+        existing: dict[str, Any],
+        request: Request,
+        limits: AssetUploadLimits,
+        canonical_media_type: bool,
+    ) -> None:
+        """Consume a ready replay and require the original canonical content identity."""
+
+        async def discard_chunk(_chunk: bytes) -> None:
+            return None
+
+        parsed = await stream_asset_upload(
+            request,
+            limits,
+            None,
+            discard_chunk,
+        )
+        replay_identity = (
+            parsed.filename,
+            parsed.size_bytes,
+            parsed.content_hash,
+            (
+                _EVIDENCE_MEDIA_TYPES[_evidence_format(parsed.filename)]
+                if canonical_media_type
+                else parsed.content_type
+            ),
+        )
+        stored_filename = (
+            existing["display_filename"] if "display_filename" in existing else existing["filename"]
+        )
+        stored_size = (
+            existing["declared_size_bytes"]
+            if "declared_size_bytes" in existing
+            else existing["size_bytes"]
+        )
+        stored_hash = (
+            existing["content_sha256"] if "content_sha256" in existing else existing["content_hash"]
+        )
+        stored_media_type = (
+            existing["media_type"] if "media_type" in existing else existing["content_type"]
+        )
+        stored_identity = (
+            str(stored_filename),
+            int(stored_size),
+            str(stored_hash),
+            str(stored_media_type),
+        )
+        if replay_identity != stored_identity:
+            raise ServiceError(
+                "upload_operation_conflict",
+                "Idempotency-Key was already used for different upload content",
+                409,
+                {},
+            )
+
     def _install_staged_blob(
         self, staging_name: str, object_key: str, size: int, sha256: str
     ) -> None:
@@ -993,6 +1056,12 @@ class AssetManager:
         if idempotency_key is not None:
             existing = await store_read(artifacts.get_artifact_upload, operation_id)
             if existing is not None and existing.get("state") == "ready":
+                await self._verify_ready_upload_replay(
+                    existing=existing,
+                    request=request,
+                    limits=limits,
+                    canonical_media_type=True,
+                )
                 return self._artifact_response(
                     await store_read(
                         self._governed_artifact,
@@ -1128,6 +1197,12 @@ class AssetManager:
         if idempotency_key is not None:
             existing = await store_read(artifacts.get_artifact_upload, operation_id)
             if existing is not None and existing.get("state") == "ready":
+                await self._verify_ready_upload_replay(
+                    existing=existing,
+                    request=request,
+                    limits=limits,
+                    canonical_media_type=True,
+                )
                 return {
                     "artifact_id": str(existing["artifact_id"]),
                     "filename": str(existing["display_filename"]),

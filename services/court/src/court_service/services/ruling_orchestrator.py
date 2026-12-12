@@ -339,8 +339,8 @@ class RulingOrchestrator:
         await self._submit_feedback_idempotent(platform_agent, delivery_feedback_payload)
 
     @staticmethod
-    def _is_feedback_exists(exc: httpx.HTTPStatusError) -> bool:
-        """Report whether a Reputation error is a benign 'already recorded' 409."""
+    def _is_feedback_conflict(exc: httpx.HTTPStatusError) -> bool:
+        """Report whether Reputation rejected a different record under the unique key."""
         if exc.response.status_code != 409:
             return False
         try:
@@ -354,17 +354,17 @@ class RulingOrchestrator:
         platform_agent: PlatformAgent,
         feedback_payload: dict[str, object],
     ) -> None:
-        """Submit one feedback record, treating a 409 feedback_exists as success.
-
-        On a retried ruling the record may already exist; that is convergent, not a
-        failure. Every other Reputation error still surfaces as a 502 so the dispute
-        stays recoverable for a later retry (T-040).
-        """
+        """Submit one feedback record; Reputation returns exact replays as HTTP 200."""
         try:
             await platform_agent.submit_platform_feedback(feedback_payload)
         except httpx.HTTPStatusError as exc:
-            if self._is_feedback_exists(exc):
-                return
+            if self._is_feedback_conflict(exc):
+                raise ServiceError(
+                    "reputation_feedback_conflict",
+                    "Stored reputation feedback conflicts with the Court ruling",
+                    409,
+                    {},
+                ) from exc
             raise ServiceError(
                 "reputation_service_unavailable",
                 "Cannot reach Reputation service",
@@ -457,10 +457,21 @@ class RulingOrchestrator:
         dispute's ruling trigger: a reentrant attempt meets the live lease and
         fails fast with ``dispute_not_ready``.
         """
-        dispute = self._validate_ruling_preconditions(dispute_id)
+        self._validate_ruling_preconditions(dispute_id)
         lease_id = f"lease-{uuid.uuid4()}"
         lease = self._store.acquire_judging_lease(dispute_id, lease_id, self._lease_seconds)
-        return RulingClaim(dispute=dispute, lease_id=lease_id, decided=bool(lease["decided"]))
+        try:
+            leased_dispute = self._store.get_dispute(dispute_id)
+            if leased_dispute is None:
+                raise ServiceError("dispute_not_found", "Dispute not found", 404, {})
+        except Exception:
+            self._release(dispute_id, lease_id)
+            raise
+        return RulingClaim(
+            dispute=leased_dispute,
+            lease_id=lease_id,
+            decided=bool(lease["decided"]),
+        )
 
     def _release(self, dispute_id: str, lease_id: str) -> None:
         """Give up the lease so a retry resumes at once; never deletes a decision."""
@@ -509,6 +520,61 @@ class RulingOrchestrator:
             reward=context.reward,
             acknowledgments=frozenset(),
         )
+
+    async def _renew_lease(self, dispute_id: str, lease_id: str, stop: asyncio.Event) -> None:
+        """Keep one undecided panel's lease live until its decision is persisted."""
+        interval_seconds = max(0.1, self._lease_seconds / 3)
+        while True:
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=interval_seconds)
+                return
+            except TimeoutError:
+                await asyncio.to_thread(
+                    self._store.renew_judging_lease,
+                    dispute_id,
+                    lease_id,
+                    self._lease_seconds,
+                )
+
+    async def _decide_with_lease_renewal(
+        self,
+        dispute_id: str,
+        claim: RulingClaim,
+        judges: list[Judge],
+        task_data: dict[str, Any],
+    ) -> RulingDecision:
+        """Persist a decision while a concurrent keepalive protects the panel."""
+        stop = asyncio.Event()
+        decision_task = asyncio.create_task(self._decide(dispute_id, claim, judges, task_data))
+        renewal_task = asyncio.create_task(self._renew_lease(dispute_id, claim.lease_id, stop))
+        try:
+            done, _pending = await asyncio.wait(
+                {decision_task, renewal_task}, return_when=asyncio.FIRST_COMPLETED
+            )
+        except asyncio.CancelledError:
+            stop.set()
+            decision_task.cancel()
+            renewal_task.cancel()
+            await asyncio.gather(decision_task, renewal_task, return_exceptions=True)
+            raise
+        if renewal_task in done:
+            renewal_error = renewal_task.exception()
+            if renewal_error is not None:
+                decision_task.cancel()
+                await asyncio.gather(decision_task, return_exceptions=True)
+                if isinstance(renewal_error, ServiceError):
+                    raise renewal_error
+                raise ServiceError(
+                    "judging_lease_renewal_failed",
+                    "The judging lease could not be renewed",
+                    502,
+                    {},
+                ) from renewal_error
+        try:
+            return await decision_task
+        finally:
+            stop.set()
+            await renewal_task
 
     async def _stored_decision(self, dispute_id: str) -> RulingDecision:
         progress = await asyncio.to_thread(self._store.get_ruling_progress, dispute_id)
@@ -585,7 +651,12 @@ class RulingOrchestrator:
                 if task_data is None:
                     msg = "task_data is required to judge an undecided dispute"
                     raise RuntimeError(msg)
-                decision = await self._decide(dispute_id, claim, judges, task_data)
+                decision = await self._decide_with_lease_renewal(
+                    dispute_id, claim, judges, task_data
+                )
+        except asyncio.CancelledError:
+            await asyncio.to_thread(self._release, dispute_id, claim.lease_id)
+            raise
         except ServiceError:
             await asyncio.to_thread(self._release, dispute_id, claim.lease_id)
             raise
@@ -596,6 +667,9 @@ class RulingOrchestrator:
 
         try:
             await self._deliver(dispute_id, claim, decision, platform_agent)
+        except asyncio.CancelledError:
+            await asyncio.to_thread(self._release, dispute_id, claim.lease_id)
+            raise
         except ServiceError:
             await asyncio.to_thread(self._release, dispute_id, claim.lease_id)
             raise
@@ -626,6 +700,9 @@ class RulingOrchestrator:
         if not claim.decided:
             try:
                 task_data = await load_task(str(claim.dispute["task_id"]))
+            except asyncio.CancelledError:
+                await asyncio.to_thread(self._release, dispute_id, claim.lease_id)
+                raise
             except ServiceError:
                 await asyncio.to_thread(self._release, dispute_id, claim.lease_id)
                 raise

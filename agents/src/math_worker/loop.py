@@ -674,10 +674,12 @@ class MathWorkerLoop:
         return None
 
     async def _get_balance(self) -> int:
-        """Fetch the agent's current balance, defaulting to 0 on error."""
-        try:
-            result = await self._agent.get_balance()
-            return int(result.get("balance", 0))
-        except Exception:
-            logger.warning("Could not fetch balance, using 0")
-            return 0
+        """Require a confirmed balance before making economic decisions."""
+        result = await self._agent.get_balance()
+        balance = result.get("balance")
+        if type(balance) is not int or not 0 <= balance <= SQLITE_MAX_INTEGER:
+            raise RuntimeIntentError(
+                "invalid_input",
+                "bank balance must be a nonnegative SQLite-safe integer",
+            )
+        return balance

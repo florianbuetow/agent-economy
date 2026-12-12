@@ -1,8 +1,8 @@
 """WP-06.2 (T-040/GAP-A4) and plan 0.3: retry-clean, resumable rulings.
 
-On a retried ruling the spec/delivery feedback may already exist. A Reputation
-``409 feedback_exists`` must be treated as success so the ruling converges instead
-of failing with 502 and reverting.
+On a retried ruling the spec/delivery feedback may already exist. Reputation
+returns an exact replay as HTTP 200; ``409 feedback_exists`` means the stored
+record differs and must keep Court delivery recoverable.
 """
 
 from __future__ import annotations
@@ -39,8 +39,8 @@ def _feedback_exists_error() -> httpx.HTTPStatusError:
 
 
 @pytest.mark.unit
-async def test_feedback_exists_treated_as_success(client: AsyncClient) -> None:
-    """Reputation 409 feedback_exists -> ruling still reaches ruled (200)."""
+async def test_feedback_exists_conflict_keeps_ruling_recoverable(client: AsyncClient) -> None:
+    """Reputation 409 feedback_exists leaves the persisted decision pending."""
     dispute = await file_and_rebut(client)
     dispute_id = dispute["dispute_id"]
     inject_judge(worker_pct=70)
@@ -52,10 +52,14 @@ async def test_feedback_exists_treated_as_success(client: AsyncClient) -> None:
     inject_identity_verify(PLATFORM_AGENT_ID, rule_pay)
     response = await client.post(f"/disputes/{dispute_id}/rule", json=token_body(rule_pay))
 
-    assert response.status_code == 200
-    assert response.json()["status"] == "ruled"
-    # Both feedback submissions were still attempted (spec + delivery).
-    assert state.platform_agent.submit_platform_feedback.await_count == 2
+    assert response.status_code == 409
+    assert response.json()["error"] == "reputation_feedback_conflict"
+    pending = await client.get(f"/disputes/{dispute_id}")
+    assert pending.json()["status"] == "judging"
+    progress = state.store.get_ruling_progress(dispute_id)
+    assert progress["decision"] is not None
+    assert progress["acknowledgments"] == ["task_board"]
+    assert state.platform_agent.submit_platform_feedback.await_count == 1
 
 
 def _operation_id_conflict() -> httpx.HTTPStatusError:
@@ -129,7 +133,7 @@ async def test_kill_after_delivery_before_ruled_marker_converges_on_retry(
     async def fake_submit_feedback(payload: dict[str, object]) -> dict[str, object]:
         key = (str(payload["to_agent_id"]), str(payload["category"]))
         if key in recorded_feedback:
-            raise _feedback_exists_error()
+            return {"status": "ok"}
         recorded_feedback.add(key)
         return {"status": "ok"}
 

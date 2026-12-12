@@ -306,12 +306,20 @@ class CourtWriter:
     @staticmethod
     def _admit_rebuttal(cursor: sqlite3.Cursor, data: dict[str, Any]) -> str:
         claim = cursor.execute(
-            "SELECT task_id,claimant_id,respondent_id,reason,rebuttal_deadline "
+            "SELECT task_id,claimant_id,respondent_id,reason,rebuttal_deadline,status "
             "FROM court_claims WHERE claim_id=?",
             (data["claim_id"],),
         ).fetchone()
         if claim is None:
             raise ServiceError("claim_not_found", "No claim with this claim_id", 404, {})
+        claim_status = str(claim[5])
+        if claim_status not in {"filed", "rebuttal_pending"}:
+            raise ServiceError(
+                "invalid_claim_status",
+                "Claim no longer accepts a first rebuttal",
+                409,
+                {"current_status": claim_status},
+            )
         task_id = str(claim[0])
         assert_no_competing_task_work(cursor, task_id)
         task = cursor.execute(
@@ -342,7 +350,8 @@ class CourtWriter:
                 "rebuttal_projection_conflict", "Task already has a rebuttal observation", 409, {}
             )
         try:
-            parse_utc_text_to_epoch_us(data["submitted_at"])
+            submitted_at_us = parse_utc_text_to_epoch_us(data["submitted_at"])
+            deadline_us = parse_utc_text_to_epoch_us(str(claim[4]))
         except ValueError as exc:
             raise ServiceError(
                 "invalid_payload",
@@ -350,6 +359,13 @@ class CourtWriter:
                 400,
                 {"field": "submitted_at"},
             ) from exc
+        if submitted_at_us > deadline_us:
+            raise ServiceError(
+                "rebuttal_deadline_passed",
+                "The rebuttal deadline has passed",
+                409,
+                {"rebuttal_deadline": str(claim[4])},
+            )
         return task_id
 
     def record_ruling(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -665,6 +681,56 @@ class CourtRulingWriter:
             )
             db.commit()
             return {"claim_id": claim_id, "status": new_status, "decided": decided}
+        except Exception:
+            db.rollback()
+            raise
+
+    def renew_judging_lease(
+        self, claim_id: str, lease_id: str, lease_seconds: int
+    ) -> dict[str, Any]:
+        """Extend one live judging lease without changing its owner."""
+        db, cursor = self._transaction()
+        try:
+            task_id, status = self._claim_row(cursor, claim_id)
+            if status != "judging":
+                raise ServiceError("judging_lease_lost", "Claim is no longer being judged", 409, {})
+            lease = self._current_lease(cursor, task_id, claim_id)
+            now_us = task_time.utc_now_us()
+            if (
+                lease is None
+                or lease.get("lease_id") != lease_id
+                or int(lease["lease_expires_at_us"]) <= now_us
+            ):
+                raise ServiceError(
+                    "judging_lease_lost",
+                    "This ruling run no longer owns a live judging lease",
+                    409,
+                    {},
+                )
+            expires_us = task_time.add_seconds_to_epoch_us(now_us, lease_seconds)
+            expires_at = task_time.epoch_us_to_utc_text(expires_us)
+            self._event(
+                cursor,
+                _LEASE_EVENT,
+                task_id,
+                f"Claim {claim_id} judging lease renewed",
+                {
+                    "claim_id": claim_id,
+                    "lease_id": lease_id,
+                    "lease_expires_at": expires_at,
+                    "lease_expires_at_us": expires_us,
+                    "reclaimed": False,
+                    "renewed": True,
+                },
+                task_time.epoch_us_to_utc_text(now_us),
+            )
+            db.commit()
+            return {
+                "claim_id": claim_id,
+                "status": "judging",
+                "lease_id": lease_id,
+                "lease_expires_at": expires_at,
+            }
         except Exception:
             db.rollback()
             raise

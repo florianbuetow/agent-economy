@@ -112,21 +112,20 @@ The final `worker_pct` is the **median** of all judge votes (`RulingOrchestrator
                     │  guards reentrancy)│
                     └─────────┬──────────┘
                               │
-                 all judges vote, median computed,
-              Task Board + Reputation side effects run
+                 panel finishes, decision persists,
+              Task Board + Reputation deliveries run
                               │
                  ┌────────────┴────────────┐
                  │                         │
-            all side effects          any side effect
-              succeed                     fails
+           all deliveries             delivery fails
+            acknowledged              after persistence
                  │                         │
                  ▼                         ▼
         ┌────────────────┐      ┌───────────────────────┐
-        │     RULED       │      │  reverts to            │
-        │   (terminal)     │      │  REBUTTAL_PENDING      │
-        └────────────────┘      │  (safe to retry — see   │
-                                  │  "Retry & Compensation  │
-                                  │  Contract" below)       │
+        │     RULED       │      │ stays JUDGING with    │
+        │   (terminal)     │      │ persisted decision +  │
+        └────────────────┘      │ acknowledgments; retry │
+                                  │ resumes delivery        │
                                   └───────────────────────┘
 ```
 
@@ -138,8 +137,9 @@ There is a fourth status value, `rebuttal_submitted`, that the ruling-preconditi
 |--------------------|--------------------|---------|--------------|
 | (new)              | `rebuttal_pending` | Platform files dispute via `POST /disputes/file` | Dispute record created, rebuttal deadline set (`filed_at + disputes.rebuttal_deadline_seconds`) |
 | `rebuttal_pending` | `judging`          | Platform triggers ruling via `POST /disputes/{dispute_id}/rule`, **only if** a rebuttal exists on the dispute **or** the rebuttal deadline has passed — otherwise `409 dispute_not_ready` | Judge panel begins evaluation |
-| `judging`          | `ruled`            | All judges cast votes, median calculated, Task Board `record_ruling` and Reputation feedback ×2 both succeed | Task Board settles escrow and marks the task ruled; reputation feedback recorded; dispute persisted `ruled` with votes |
-| `judging`          | `rebuttal_pending` | Any failure during judging, Task Board recording, or Reputation feedback | Dispute reverted to `rebuttal_pending`; any partial ruling record deleted; safe to retry `POST /disputes/{dispute_id}/rule` |
+| `judging`          | `ruled`            | A decision is persisted and Task Board plus Reputation deliveries are acknowledged | Task Board settles escrow, reputation feedback is recorded, and the final status transition exposes the persisted ruling |
+| `judging`          | `rebuttal_pending` | Task loading, judging or decision persistence fails before a decision exists | The lease is released; a retry runs the panel again |
+| `judging`          | `judging`           | Delivery fails after decision persistence | The decision and completed acknowledgments remain; a retry resumes only pending delivery steps without re-judging |
 
 ### Terminal State
 
@@ -150,7 +150,7 @@ There is a fourth status value, `rebuttal_submitted`, that the ruling-preconditi
 - A dispute is created directly in `rebuttal_pending` status.
 - A rebuttal can only be submitted when status is `rebuttal_pending` and no rebuttal has been recorded yet.
 - **Ruling can only be triggered when a rebuttal exists or the rebuttal window has closed** — this is the `dispute_not_ready` rule (GAP-A8/T-039), enforced on every `POST /disputes/{id}/rule` call regardless of dispute status. See the endpoint section below.
-- Once `ruled`, all fields are immutable (except by the internal revert-on-failure path, which only ever moves `judging` back to `rebuttal_pending`, never touches a dispute already `ruled`).
+- Once `ruled`, all fields are immutable.
 
 ---
 
@@ -303,13 +303,12 @@ Trigger the judge panel to evaluate the dispute and issue a ruling. **Platform-s
 
 After judges vote, the Court runs the following steps **in this order** (verified against `court_service/services/ruling_orchestrator.py::finish_ruling`):
 
-1. **Record the ruling on the Task Board:** `POST /tasks/{task_id}/ruling` (platform-signed, `action: "record_ruling"`, carries `ruling_id` = the dispute id, `worker_pct`, `ruling_summary`). This is where escrow actually settles — the Task Board calls Central Bank internally to split the reward. **Idempotent:** re-recording the same `ruling_id` on a task the Task Board already ruled returns `200`, not an error.
-2. **Record reputation feedback (×2):** `POST /feedback` to Reputation for spec-quality (to the claimant/poster) and delivery-quality (to the respondent/worker), each derived from the median `worker_pct` via the configured cutoffs (see "Configuration" below). A `409 feedback_exists` response from Reputation is treated as **success**, not failure — it means a prior attempt already recorded that feedback record.
-3. **Persist the ruling court-side:** `POST /court/rulings` via the DB Gateway — writes `worker_pct`, `ruling_summary`, and the `judge_votes` JSON array, and atomically flips the claim's status to `ruled`.
+1. **Persist the decision in the DB Gateway:** Court stores `worker_pct`, `ruling_summary`, judge votes, the task lifecycle version and the panel's independent specification- and delivery-quality findings before any external delivery. The claim remains `judging` while delivery is pending.
+2. **Record the ruling on the Task Board:** `POST /tasks/{task_id}/ruling` settles escrow and is acknowledged durably after a valid response. Replaying the same ruling operation returns the same acknowledgment without settling twice.
+3. **Record reputation feedback (×2):** `POST /feedback` records the persisted independent specification-quality finding for the poster and delivery-quality finding for the worker. Reputation returns an exact idempotent replay as `200`. A `409 feedback_exists` response means the stored feedback conflicts with the Court decision, so Court leaves reputation unacknowledged and the persisted ruling recoverable.
+4. **Complete the ruling:** after both Task Board and Reputation acknowledgments exist, Court atomically moves the claim from `judging` to `ruled`.
 
-**If any of these three steps fails**, the dispute is reverted to `rebuttal_pending` (and any partial court-side ruling row is deleted) so a fresh `POST /disputes/{id}/rule` can retry. Because step 1 and step 2 are each individually idempotent, a retry converges correctly no matter which of the three steps previously succeeded — this is a **retry/compensation contract**, not an atomic-transaction guarantee spanning three services. A dispute is never *reported* as `ruled` unless step 3 has actually committed.
-
-> **Note on the target-architecture plan's step ordering:** `docs/plans/2026-07-09-target-architecture-and-refactoring-plan.md` §2.6 and §5.0 (WP-06.2) describe the order as "judges → persist votes+ruling court-side (recoverable) → Task Board `record_ruling` → Reputation feedback ×2". The verified code and its accompanying tests (`services/court/tests/unit/routers/test_wp06_retry_clean.py`) do the opposite: Task Board `record_ruling` and Reputation feedback run **before** the court-side persist. Both step 1 and step 2 are individually idempotent, and the "judging" status flip (set before any external call, in `begin_ruling`) is the actual recoverable court-side checkpoint — so the contract properties (safe retry, no double-settlement) hold under either ordering. This document follows the verified code. See "Escalations" in the accompanying work report.
+**If decision delivery fails**, Court keeps the persisted decision and completed acknowledgments, then releases the lease so a later `POST /disputes/{id}/rule` can resume without calling the judges or repeating an acknowledged step. A dispute is never reported as `ruled` until both deliveries are acknowledged and the final status transition commits.
 
 **Response (200 OK):** dispute record, `status: "ruled"`, `worker_pct` set, `votes` populated.
 
@@ -493,7 +492,7 @@ Codes are **snake_case** throughout (`invalid_payload`, not `INVALID_PAYLOAD`). 
 - **Appeals.** Once ruled, a dispute is final.
 - **Judge recusal.** Every configured judge always votes.
 - **Multi-round deliberation.** Judges vote once, independently, with no cross-judge discussion.
-- **Partial rulings.** A ruling either fully commits (Task Board recorded, feedback recorded, votes persisted, status `ruled`) or the dispute reverts to `rebuttal_pending` for retry — never a half-applied state reported as done.
+- **Completed partial delivery.** Court may retain a persisted decision and individual delivery acknowledgments while status remains `judging`. It never reports that recoverable state as `ruled`.
 - **Direct agent interaction.** The Task Board is the sole intermediary for filing claims and submitting rebuttals on behalf of agents.
 - **Rate limiting or pagination.**
 - **Proactive/background rebuttal-window enforcement.** The Court enforces the window **synchronously**, only when `POST /disputes/{id}/rule` is actually called (rejecting with `dispute_not_ready` if the window is still open and no rebuttal exists) — it does not run a timer or scheduler that triggers rulings on its own. Something else (a Task Board deadline evaluator, the feeder, or an operator) must call `/rule` after the window closes.
@@ -552,23 +551,27 @@ Task Board        Court          Task Board (read)   Judge Panel   Task Board (w
   |                 |                    |                |               |                  |               |
   |                 | 7. Compute median worker_pct           |               |                  |               |
   |                 |                    |                |               |                  |               |
-  |                 | 8. Record ruling (escrow settles Task-Board-side, idempotent by ruling_id)|               |
-  |                 | =======================================================>|                  |               |
-  |                 | <=======================================================|                  |               |
-  |                 |                    |                |               |                  |               |
-  |                 | 9. Record feedback x2 (409 feedback_exists == success) |                  |               |
-  |                 | ==========================================================================>|               |
-  |                 | <==========================================================================|               |
-  |                 |                    |                |               |                  |               |
-  |                 | 10. Persist votes + ruling, status -> ruled                                                |
+  |                 | 8. Persist decision + independent quality findings                                      |
   |                 | ============================================================================================>|
   |                 | <============================================================================================|
   |                 |                    |                |               |                  |               |
-  | 11. 200 { dispute + votes }          |                |               |                  |               |
+  |                 | 9. Record ruling (escrow settles; identical operation replays)          |               |
+  |                 | =======================================================>|                  |               |
+  |                 | <=======================================================|                  |               |
+  |                 |                    |                |               |                  |               |
+  |                 | 10. Record feedback x2 (200 exact replay; 409 conflict remains pending)                  |
+  |                 | ==========================================================================>|               |
+  |                 | <==========================================================================|               |
+  |                 |                    |                |               |                  |               |
+  |                 | 11. Acknowledge deliveries + status -> ruled                                             |
+  |                 | ============================================================================================>|
+  |                 | <============================================================================================|
+  |                 |                    |                |               |                  |               |
+  | 12. 200 { dispute + votes }          |                |               |                  |               |
   | <===============|                    |                |               |                  |               |
 ```
 
-If step 4, 5, 8, 9, or 10 fails, the dispute reverts to `rebuttal_pending` (deleting any partial ruling row) and the caller receives the corresponding error; a retry re-runs from step 3.
+If task loading, judging or the initial decision write fails, Court releases the undecided lease and returns the claim to `rebuttal_pending`. If a delivery or final acknowledgment fails after step 8, the persisted decision remains `judging`; a retry resumes only the unacknowledged steps without re-running the panel.
 
 ---
 

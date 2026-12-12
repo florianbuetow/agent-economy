@@ -117,6 +117,7 @@ GATEWAY_ROUTE_POLICIES: dict[tuple[str, str], tuple[str, ...]] = {
     ("GET", "/court/rulings/{claim_id}"): ("gateway.court.read",),
     ("DELETE", "/court/rulings/{claim_id}"): ("gateway.court.write",),
     ("POST", "/court/claims/{claim_id}/judging-lease"): ("gateway.court.write",),
+    ("POST", "/court/claims/{claim_id}/judging-lease/renew"): ("gateway.court.write",),
     ("POST", "/court/claims/{claim_id}/judging-lease/release"): ("gateway.court.write",),
     ("POST", "/court/claims/{claim_id}/decision"): ("gateway.court.write",),
     ("POST", "/court/claims/{claim_id}/acknowledgments"): ("gateway.court.write",),

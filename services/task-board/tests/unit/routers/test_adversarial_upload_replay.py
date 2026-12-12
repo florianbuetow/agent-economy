@@ -20,14 +20,14 @@ if TYPE_CHECKING:
 pytestmark = [pytest.mark.unit, pytest.mark.asyncio]
 
 
-async def test_changed_bytes_under_a_committed_key_return_the_original_without_reading_body(
+async def test_changed_bytes_under_a_committed_key_conflict_without_replacing_original(
     client: AsyncClient,
     alice_keypair: _Keypair,
     alice_agent_id: str,
     bob_keypair: _Keypair,
     bob_agent_id: str,
 ) -> None:
-    """Characterize AST-06's current opaque-key contract pending an owner decision."""
+    """Enforce T-236's content-bound replay contract after an ambiguous reply."""
     task_id, _bid_id = await setup_task_in_execution(
         client, alice_keypair, alice_agent_id, bob_keypair, bob_agent_id
     )
@@ -51,7 +51,7 @@ async def test_changed_bytes_under_a_committed_key_return_the_original_without_r
 
     assert exact_retry.status_code == 201
     assert exact_retry.json() == committed.json()
-    assert changed_retry.status_code == 201
-    assert changed_retry.json() == committed.json()
+    assert changed_retry.status_code == 409, changed_retry.text
+    assert changed_retry.json()["error"] == "upload_operation_conflict"
     assert len(listing.json()["assets"]) == 1
     assert listing.json()["assets"][0]["asset_id"] == committed.json()["asset_id"]

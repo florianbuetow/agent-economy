@@ -477,6 +477,16 @@
     var element = generalErrorElement();
     try {
       if (activeRecord !== null && existingCompletion(activeRecord) !== null) activeRecord = null;
+      if (activeInputRecord !== null && completedV2(activeInputRecord) && forceSeparate !== true) {
+        renderCompletedV2(activeInputRecord);
+        activeInputRecord = null;
+        updateInputPostingButton();
+        return;
+      }
+      if (activeInputRecord !== null && forceSeparate !== true) {
+        await resumeInputPosting(activeInputRecord, selectedInputFiles());
+        return;
+      }
       if (activeRecord !== null && forceSeparate !== true) {
         await submit(activeRecord);
         return;
@@ -499,6 +509,12 @@
         }
         return;
       }
+      if (forceSeparate !== true && recoveredInputChoiceRequired) {
+        if (element) {
+          element.textContent = 'Choose the saved input posting you want to resume using its exact-intent action.';
+        }
+        return;
+      }
       var terms = termsFromForm();
       if (operatorBalance !== null && terms.reward > operatorBalance) {
         throw new Error('The reward (' + terms.reward + ' \u00a9) is more than your balance (' +
@@ -507,8 +523,9 @@
       if (button) button.disabled = true;
       if (element) element.textContent = '';
       var inputFiles = selectedInputFiles();
+      var inputSlotsPromise = selectedInputSlotsPromise;
       if (inputFiles.length > 0) {
-        await createInputPosting(terms, inputFiles);
+        await createInputPosting(terms, inputFiles, inputSlotsPromise);
         return;
       }
       var response = await postingFetch('/api/proxy/task-postings/prepare', terms);
@@ -528,13 +545,25 @@
     } catch (error) {
       if (element) element.textContent = error.message || 'Posting could not be prepared.';
     } finally {
-      if (button) button.disabled = false;
+      if (button && !inputResumeInProgress) button.disabled = false;
     }
   }
 
   // ── Protocol-2 posting with input files (used only when files are attached) ──
   var RECORD_V2_PREFIX = 'ate.task-posting:v2:';
   var COMPLETION_V2_PREFIX = 'ate.task-posting-completion:v2:';
+  var FILES_V2_PREFIX = 'ate.task-posting-files:v2:';
+  var activeInputRecord = null;
+  var recoveredInputChoiceRequired = false;
+  var inputResumeInProgress = false;
+  var selectedInputSlotsPromise = null;
+
+  function updateInputPostingButton() {
+    var button = document.getElementById('btn-post-task');
+    if (!button) return;
+    button.textContent = activeInputRecord !== null && !completedV2(activeInputRecord) ?
+      'Resume saved posting' : 'Post Task';
+  }
 
   function validScope(scope) {
     if (!exactKeys(scope, ['schema_version', 'operator_agent_id', 'operator_public_fingerprint_sha256', 'service_urls']) ||
@@ -594,6 +623,100 @@
     return operationElement({intent: {operation_id: record.intent.publication_operation_id}});
   }
 
+  function inputRecordKey(record) {
+    return RECORD_V2_PREFIX + record.intent.publication_operation_id;
+  }
+
+  function inputFilesKey(record) {
+    return FILES_V2_PREFIX + record.intent.publication_operation_id;
+  }
+
+  function validInputFileJournal(journal, record) {
+    if (!exactKeys(journal, ['journal_version', 'request_sha256', 'slots']) ||
+        journal.journal_version !== 1 || journal.request_sha256 !== record.request_sha256 ||
+        !Array.isArray(journal.slots) ||
+        journal.slots.length !== record.intent.expected_input_count) return false;
+    return journal.slots.every(function(slot, index) {
+      return exactKeys(slot, ['index', 'name', 'size', 'type', 'sha256']) &&
+        slot.index === index && typeof slot.name === 'string' && slot.name.length > 0 &&
+        Number.isSafeInteger(slot.size) && slot.size >= 0 && typeof slot.type === 'string' &&
+        SHA256_PATTERN.test(slot.sha256);
+    });
+  }
+
+  function readInputFileJournal(record) {
+    try {
+      var raw = localStorage.getItem(inputFilesKey(record));
+      if (raw === null) return null;
+      var journal = JSON.parse(raw);
+      return validInputFileJournal(journal, record) ? journal : null;
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  async function bufferSha256(buffer) {
+    var digest = await crypto.subtle.digest('SHA-256', buffer);
+    return Array.from(new Uint8Array(digest)).map(function(value) {
+      return value.toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  async function inputFileSlots(files) {
+    var buffers = files.map(function(file) { return file.arrayBuffer(); });
+    var digests = await Promise.all(buffers.map(async function(buffer) {
+      return bufferSha256(await buffer);
+    }));
+    var slots = [];
+    for (var index = 0; index < files.length; index += 1) {
+      slots.push({
+        index: index,
+        name: files[index].name,
+        size: files[index].size,
+        type: files[index].type,
+        sha256: digests[index]
+      });
+    }
+    return slots;
+  }
+
+  async function inputFileJournal(record, files, slotsPromise) {
+    var result = slotsPromise === null ?
+      {slots: await inputFileSlots(files), message: null} : await slotsPromise;
+    if (result.slots === null) {
+      throw new Error(result.message || 'The selected input files could not be read.');
+    }
+    var slots = result.slots;
+    return {journal_version: 1, request_sha256: record.request_sha256, slots: slots};
+  }
+
+  function persistInputFileJournal(record, journal) {
+    var journalRaw = JSON.stringify(journal);
+    var journalKey = inputFilesKey(record);
+    localStorage.setItem(journalKey, journalRaw);
+    if (localStorage.getItem(journalKey) !== journalRaw) {
+      throw new Error('Input files could not be verified in browser storage.');
+    }
+  }
+
+  async function verifySelectedInputFiles(record, files) {
+    var journal = readInputFileJournal(record);
+    if (journal === null) {
+      throw new Error('The saved input-file record is damaged. This posting cannot be resumed safely.');
+    }
+    if (files.length !== journal.slots.length) {
+      throw new Error('Select the same ' + journal.slots.length + ' input file(s) to resume this posting.');
+    }
+    for (var index = 0; index < files.length; index += 1) {
+      var slot = journal.slots[index];
+      if (files[index].name !== slot.name || files[index].size !== slot.size ||
+          files[index].type !== slot.type ||
+          await bufferSha256(await files[index].arrayBuffer()) !== slot.sha256) {
+        throw new Error('Selected input file ' + (index + 1) + ' does not match the saved posting.');
+      }
+    }
+  }
+
   function completedV2(record) {
     return localStorage.getItem(COMPLETION_V2_PREFIX + record.intent.publication_operation_id) !== null;
   }
@@ -619,10 +742,13 @@
     var retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'btn btn-cyan';
-    retry.textContent = 'Try publishing again';
-    retry.title = 'Publishes the same saved task again. It cannot create a duplicate.';
-    retry.addEventListener('click', function() { publishV2(record); });
+    retry.textContent = 'Resume saved posting';
+    retry.title = 'Resumes the same saved task. It cannot create a duplicate.';
+    retry.addEventListener('click', function() {
+      resumeInputPosting(record, selectedInputFiles());
+    });
     element.appendChild(retry);
+    appendSeparateAction(element);
   }
 
   async function postJsonV2(path, record) {
@@ -640,20 +766,29 @@
           'Publishing failed (HTTP ' + result.response.status + ').');
       }
       if (result.response.status === 201 && validPublicationV2(result.value, record, ['published'])) {
-        localStorage.setItem(COMPLETION_V2_PREFIX + record.intent.publication_operation_id,
-          JSON.stringify({task_id: record.intent.task_id, request_sha256: record.request_sha256}));
-        renderCompletedV2(record);
-        document.dispatchEvent(new CustomEvent('ate:posting-completed'));
+        completeV2(record);
         return;
       }
       if (!validPublicationV2(result.value, record, ['awaiting_lock'])) {
         throw new Error('Publish acknowledgment does not match the saved intent.');
       }
-      renderRecoveryV2(record, 'Your task is not posted yet. The platform is still locking the reward in escrow. Next step: press "Try publishing again" in a few seconds.');
+      renderRecoveryV2(record, 'Your task is not posted yet. The platform is still locking the reward in escrow. Next step: resume this saved posting in a few seconds.');
     } catch (error) {
       renderRecoveryV2(record, (error && error.message ? error.message : 'The platform did not answer.') +
-        ' Next step: press "Try publishing again".');
+        ' Next step: resume this saved posting.');
     }
+  }
+
+  function completeV2(record) {
+    localStorage.setItem(COMPLETION_V2_PREFIX + record.intent.publication_operation_id,
+      JSON.stringify({task_id: record.intent.task_id, request_sha256: record.request_sha256}));
+    if (activeInputRecord &&
+        activeInputRecord.intent.publication_operation_id === record.intent.publication_operation_id) {
+      activeInputRecord = null;
+    }
+    updateInputPostingButton();
+    renderCompletedV2(record);
+    document.dispatchEvent(new CustomEvent('ate:posting-completed'));
   }
 
   async function uploadInputV2(record, file, index) {
@@ -671,7 +806,7 @@
     }
   }
 
-  async function createInputPosting(terms, files) {
+  async function createInputPosting(terms, files, slotsPromise) {
     var body = Object.assign({}, terms, {expected_input_count: files.length});
     var prepared = await postJsonV2('/api/proxy/task-publications/prepare', body);
     var record = prepared.value;
@@ -683,35 +818,73 @@
     if (await requestHashV2(record.intent) !== record.request_sha256) {
       throw new Error('Prepared posting record has an invalid request hash.');
     }
-    var key = RECORD_V2_PREFIX + record.intent.publication_operation_id;
-    localStorage.setItem(key, JSON.stringify(record));
-    if (localStorage.getItem(key) !== JSON.stringify(record)) {
+    persistInputFileJournal(record, await inputFileJournal(record, files, slotsPromise));
+    var key = inputRecordKey(record);
+    var recordRaw = JSON.stringify(record);
+    localStorage.setItem(key, recordRaw);
+    if (localStorage.getItem(key) !== recordRaw) {
       throw new Error('Posting could not be verified in browser storage.');
     }
-    var admitted = await postJsonV2('/api/proxy/task-publications/' +
-      encodeURIComponent(record.intent.publication_operation_id) + '/admit', record);
-    if (admitted.response.status !== 202 ||
-        !validPublicationV2(admitted.value, record, ['awaiting_inputs', 'awaiting_publish', 'awaiting_lock', 'published'])) {
-      throw new Error(admitted.value && admitted.value.message ? admitted.value.message : 'Posting admission failed.');
-    }
-    if (admitted.value.publication_state === 'awaiting_inputs') {
-      for (var index = 0; index < files.length; index += 1) {
-        await uploadInputV2(record, files[index], index);
+    activeInputRecord = record;
+    recoveredInputChoiceRequired = false;
+    updateInputPostingButton();
+    await resumeInputPosting(record, files);
+  }
+
+  async function resumeInputPosting(record, files) {
+    if (inputResumeInProgress) return;
+    inputResumeInProgress = true;
+    var mainButton = document.getElementById('btn-post-task');
+    if (mainButton) mainButton.disabled = true;
+    try {
+      var admitted = await postJsonV2('/api/proxy/task-publications/' +
+        encodeURIComponent(record.intent.publication_operation_id) + '/admit', record);
+      if (admitted.response.status !== 202 ||
+          !validPublicationV2(admitted.value, record,
+            ['awaiting_inputs', 'awaiting_publish', 'awaiting_lock', 'published', 'blocked_integrity'])) {
+        throw new Error(admitted.value && admitted.value.message ? admitted.value.message : 'Posting admission failed.');
       }
+      if (admitted.value.publication_state === 'published') {
+        completeV2(record);
+        return;
+      }
+      if (admitted.value.publication_state === 'blocked_integrity') {
+        renderRecoveryV2(record, 'The platform stopped this posting for a safety check. Check its current state before starting another job.');
+        return;
+      }
+      if (admitted.value.publication_state === 'awaiting_inputs') {
+        await verifySelectedInputFiles(record, files);
+        for (var index = 0; index < files.length; index += 1) {
+          await uploadInputV2(record, files[index], index);
+        }
+      }
+      await publishV2(record);
+    } catch (error) {
+      renderRecoveryV2(record, (error && error.message ? error.message : 'The platform did not answer.') +
+        ' Next step: resume this saved posting.');
+    } finally {
+      inputResumeInProgress = false;
+      if (mainButton) mainButton.disabled = false;
+      updateInputPostingButton();
     }
-    await publishV2(record);
   }
 
   function recoverInputPostings() {
+    var records = [];
     for (var index = 0; index < localStorage.length; index += 1) {
       var key = localStorage.key(index);
       if (!key || key.indexOf(RECORD_V2_PREFIX) !== 0) continue;
       try {
         var record = JSON.parse(localStorage.getItem(key));
-        if (!validRecordV2(record) || completedV2(record)) continue;
+        if (!validRecordV2(record) || key !== inputRecordKey(record) || completedV2(record)) continue;
+        records.push(record);
         renderRecoveryV2(record, 'This posting with input files was not confirmed as published.');
       } catch (_error) { /* malformed v2 records are ignored; they were never sent */ }
     }
+    if (records.length === 1) activeInputRecord = records[0];
+    else if (records.length > 1) recoveredInputChoiceRequired = true;
+    updateInputPostingButton();
+    return records;
   }
 
   function selectedInputFiles() {
@@ -722,6 +895,20 @@
   function bindCreateForm() {
     var button = document.getElementById('btn-post-task');
     if (button) button.addEventListener('click', function() { createPosting(false); });
+    var input = document.getElementById('f-inputs');
+    if (input) {
+      input.addEventListener('change', function() {
+        selectedInputSlotsPromise = inputFileSlots(selectedInputFiles()).then(
+          function(slots) { return {slots: slots, message: null}; },
+          function(error) {
+            return {
+              slots: null,
+              message: error && error.message ? error.message : 'The selected input files could not be read.'
+            };
+          }
+        );
+      });
+    }
   }
 
   async function recoverExisting() {

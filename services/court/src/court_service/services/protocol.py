@@ -32,6 +32,8 @@ class DisputeStorageInterface(Protocol):
 
     def release_judging_lease(self, dispute_id: str, lease_id: str) -> None: ...
 
+    def renew_judging_lease(self, dispute_id: str, lease_id: str, lease_seconds: int) -> None: ...
+
     def claim_decision(
         self,
         dispute_id: str,
