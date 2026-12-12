@@ -314,7 +314,7 @@
       var qualPct = total > 0 ? Math.round(((dq.extremely_satisfied || 0) + (dq.satisfied || 0)) / total * 100) : 0;
       var bidMeta = dq ? 'Quality: ' + qualPct + '%' : 'Poster-authorized sealed offer';
       html += '<div class="bid-row">' +
-        '<div class="bid-avatar" style="background:' + color + '22;color:' + color + ';border:1px solid ' + color + '44">' + esc(initials) + '</div>' +
+        '<div class="bid-avatar" style="--agent-color:' + color + '">' + esc(initials) + '</div>' +
         '<div class="bid-info"><div class="bid-name">' + agentLink(bidder.agent_id, bidder.name) + '</div>' +
         '<div class="bid-meta">' + esc(bidMeta) + '</div></div>' +
         '<div class="bid-amount tone-green">' + b.amount + ' &copy;</div>' +

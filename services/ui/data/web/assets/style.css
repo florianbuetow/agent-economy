@@ -36,10 +36,49 @@
     --violet:    #b388ff;
     --violet-dim: rgba(179,136,255,.12);
     --accent:    var(--cyan);
+    --agent-sat: 80%;
+    --agent-lit: 65%;
     --mono:      'SF Mono', 'Fira Code', 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
     /* ── Central scale factors ── Adjust these to resize everything ── */
     --scale:       1.5;   /* ticker, nav, below-fold sections              */
     --hero-scale:  2.0;   /* hero text + KPI strip (the big splash area)   */
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg:         #f4f7fa;
+    --bg-deep:    #eaeff5;
+    --bg-card:    #ffffff;
+    --bg-off:     #eef2f7;
+    --bg-row:     var(--bg-off);
+    --bg-hover:   #e6edf5;
+    --border:     #d5dde8;
+    --border-hi:  #aebcd0;
+    --text:       #0f172a;
+    --text-mid:   #334155;
+    --text-dim:   #475569;
+    /* >= 4.62:1 on --bg-hover, >= 6.39:1 on --bg-card */
+    --text-faint: #526075;
+    --green:      #09693d;
+    --green-dim:  rgba(9,105,61,.12);
+    --green-fill: rgba(9,105,61,.18);
+    --red:        #b01818;
+    --red-dim:    rgba(176,24,24,.10);
+    --red-fill:   rgba(176,24,24,.15);
+    --cyan:       #006480;
+    --cyan-hi:    #005269;
+    --cyan-dim:   rgba(0,100,128,.10);
+    --cyan-fill:  rgba(0,100,128,.15);
+    --yellow:     #7c5200;
+    --yellow-dim: rgba(124,82,0,.10);
+    --yellow-fill: rgba(124,82,0,.16);
+    --amber:      #914500;
+    --amber-dim:  rgba(145,69,0,.11);
+    --orange:     var(--amber);
+    --violet:     #6435b5;
+    --violet-dim: rgba(100,53,181,.10);
+    --accent:     var(--cyan);
+    --agent-sat:  78%;
+    --agent-lit:  24%;
   }
   html { font-size: 14px; }
   body {
@@ -184,6 +223,29 @@
   .service-status[data-state="degraded"] { color: var(--amber); border-color: var(--amber); background: var(--amber-dim); }
   .service-status[data-state="unknown"] { color: var(--yellow); border-color: var(--yellow); border-style: dashed; }
 
+  /* ── Theme toggle button (nav, top right on every page) ── */
+  .theme-toggle {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    min-height: 32px; padding: 2px 8px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    letter-spacing: .5px; text-transform: uppercase; white-space: nowrap;
+    border: 1px solid var(--border-hi); background: var(--bg-card); color: var(--text-dim);
+    cursor: pointer;
+    transition: color .15s, border-color .15s, background-color .15s;
+  }
+  .theme-toggle:hover { color: var(--cyan); border-color: var(--cyan); background: var(--bg-hover); }
+  .theme-toggle svg { width: 13px; height: 13px; flex-shrink: 0; }
+  .theme-toggle .theme-icon-moon { display: none; }
+  :root[data-theme="light"] .theme-toggle .theme-icon-sun { display: none; }
+  :root[data-theme="light"] .theme-toggle .theme-icon-moon { display: block; }
+
+  /* ── Agent avatars (theme-reactive via --agent-color) ── */
+  :is(.lb-avatar, .bid-avatar, .profile-avatar)[style*="--agent-color"] {
+    color: var(--agent-color);
+    background: color-mix(in srgb, var(--agent-color) 13%, transparent);
+    border: 1px solid color-mix(in srgb, var(--agent-color) 28%, transparent);
+  }
+
   /* ── Cards ───────────────────────────────── */
   .card { border: 1px solid var(--border); background: var(--bg-card); animation: fade-in .4s ease-out both; }
   .card-header {
@@ -283,6 +345,27 @@
     color: var(--badge);
     border-color: color-mix(in srgb, var(--badge) 75%, black);
     background: color-mix(in srgb, var(--badge) 8%, transparent);
+  }
+  :root[data-theme="light"] .badge-task     { --badge: #1d5699; }
+  :root[data-theme="light"] .badge-bid      { --badge: #8f3566; }
+  :root[data-theme="light"] .badge-payout   { --badge: #14663d; }
+  :root[data-theme="light"] .badge-salary   { --badge: #126349; }
+  :root[data-theme="light"] .badge-contract { --badge: #58428c; }
+  :root[data-theme="light"] .badge-submit   { --badge: #146069; }
+  :root[data-theme="light"] .badge-escrow   { --badge: #804c14; }
+  :root[data-theme="light"] .badge-rep      { --badge: #695712; }
+  :root[data-theme="light"] .badge-dispute  { --badge: #992929; }
+  :root[data-theme="light"] .badge-ruling   { --badge: #6438b0; }
+  :root[data-theme="light"] .badge-cancel   { --badge: #475569; }
+  :root[data-theme="light"] .badge-agent    { --badge: #3f4e63; }
+  :root[data-theme="light"] .badge-review   { --badge: #6e5316; }
+  :root[data-theme="light"] :is(
+    .badge-task, .badge-bid, .badge-payout, .badge-salary, .badge-contract,
+    .badge-submit, .badge-escrow, .badge-rep, .badge-dispute, .badge-ruling,
+    .badge-cancel, .badge-agent, .badge-review
+  ) {
+    border-color: color-mix(in srgb, var(--badge) 40%, var(--bg-card));
+    background: color-mix(in srgb, var(--badge) 10%, transparent);
   }
 
   /* ── Live event feed ─────────────────────── */
@@ -392,9 +475,11 @@ input::placeholder, textarea::placeholder { color: var(--text-mid); opacity: 1; 
 /* The landing nav is drawn at --scale, so it is packed tighter and its indicator
    drops the words the "Services" link beside it already says ("Services OK"
    reads "OK"). The full wording stays in the accessible name. */
-.nav .nav-right { gap: 10px 12px; }
-.nav .nav-right .nav-btn { padding-inline: 8px; }
-.nav .service-status-context {
+.nav .nav-right { gap: 8px 8px; }
+.nav .nav-right .nav-btn { padding-inline: 7px; }
+.nav .theme-toggle { position: relative; min-height: 27px; padding: 2px 7px; }
+.nav .service-status-context,
+.nav .theme-toggle-label {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
   overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
@@ -414,10 +499,10 @@ body[data-page] .form-label { font-size: 12px; letter-spacing: .5px; }
 body[data-page] .phase-step { min-height: 48px; }
 /* Touch targets: 44px on narrow layouts and on any coarse pointer. Desktop density is unchanged. */
 @media (max-width: 1100px), (pointer: coarse) {
-  body[data-page] :is(.nav-btn, .topnav-link, .service-status, .btn, .feed-btn, .lb-tab, .load-more, .qr-nav button, .phase-step, select) {
+  body[data-page] :is(.nav-btn, .topnav-link, .service-status, .theme-toggle, .btn, .feed-btn, .lb-tab, .load-more, .qr-nav button, .phase-step, select) {
     min-height: 44px; min-width: 44px;
   }
-  body[data-page] :is(.nav-btn, .topnav-link, .service-status, .btn, .feed-btn, .lb-tab, .qr-nav button) {
+  body[data-page] :is(.nav-btn, .topnav-link, .service-status, .theme-toggle, .btn, .feed-btn, .lb-tab, .qr-nav button) {
     display: inline-flex; align-items: center; justify-content: center;
   }
 }

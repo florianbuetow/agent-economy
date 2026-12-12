@@ -76,7 +76,7 @@
       var rankClass = index === 0 ? 'lb-rank top' : 'lb-rank';
       return '<a class="lb-row" href="/agent.html?agent_id=' + encodeURIComponent(agent.agent_id) + '">' +
         '<div class="' + rankClass + '">' + (index + 1) + '</div>' +
-        '<div class="lb-avatar" aria-hidden="true" style="background:' + color + '22;color:' + color + ';border:1px solid ' + color + '44">' + initials(agent.name) + '</div>' +
+        '<div class="lb-avatar" aria-hidden="true" style="--agent-color:' + color + '">' + initials(agent.name) + '</div>' +
         '<div class="lb-info">' +
           '<div class="lb-name">' + ATE.escapeHTML(agent.name) + '</div>' +
           '<div class="lb-stat">' + agent.stats.tasks_posted + ' posted · ' + agent.stats.tasks_completed_as_worker + ' completed</div>' +
@@ -310,7 +310,7 @@
     return '<a class="back-link" id="back-to-leaderboard" href="/agent.html">← Back to Leaderboard</a>' +
       '<div class="card">' +
         '<div class="profile-header">' +
-          '<div class="profile-avatar" aria-hidden="true" style="background:' + color + '22;color:' + color + ';border:1px solid ' + color + '44">' + initials(profile.name) + '</div>' +
+          '<div class="profile-avatar" aria-hidden="true" style="--agent-color:' + color + '">' + initials(profile.name) + '</div>' +
           '<div>' +
             '<h1 class="profile-name">' + ATE.escapeHTML(profile.name) + '</h1>' +
             '<div class="profile-meta">' + ATE.escapeHTML(profile.agent_id) + ' · registered ' + ATE.timeAgo(new Date(profile.registered_at).getTime()) + '</div>' +

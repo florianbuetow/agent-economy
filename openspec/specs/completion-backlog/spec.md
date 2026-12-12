@@ -1553,3 +1553,17 @@ The platform SHALL preserve operation identity, evidence, consistent reads and o
 - **THEN** preserve compatible input, focus and selection without permitting stale mutations
 - **AND** focused regression checks and root `just ci-quiet` pass
 - **Status:** CLOSED 2026-12-12 — Live refresh retains compatible drafts, focus and selection and removes ineligible actions. [Regression and root CI evidence](../../../docs/plans/2026-12-12-correctness-and-operator-workflows.md#integrated-acceptance--12-december-2026).
+
+### Requirement: UI theme switching
+Every UI page SHALL offer a top-right header theme toggle button that switches between dark and light themes, persists the selected theme across reloads and navigation without flash or CSP violations, and maintains at least 4.5:1 text contrast and responsive header layout. T-277 depends on red-proven T-276.
+
+#### Scenario: T-276 Write acceptance tests for light theme and header toggle
+- **WHEN** any of the six UI pages loads, toggles between dark and light themes, reloads, or navigates to another page
+- **THEN** failing-first browser tests require a visible top-right `#theme-toggle` button inside the primary header nav, switching `html[data-theme]` and `color-scheme` between dark and light, persisting the selection in `localStorage`, preserving readable 4.5:1 text contrast across light-mode surfaces and badges, and keeping the landing header within its row budget
+- **Status:** CLOSED 2026-12-13 — 8 unit browser tests (`services/ui/tests/unit/test_t276_light_theme_browser.py`) and 1 live-server E2E test (`services/ui/tests/e2e/test_t276_light_theme.py`) failed first on missing `nav #theme-toggle`, missing `html[data-theme]`, and light-mode contrast, then passed alongside all 430 UI Playwright E2E checks and root `just ci-quiet` (exit 0).
+
+#### Scenario: T-277 Implement light theme and header toggle button
+- **WHEN** T-276 has failing-first proof
+- **THEN** every UI page renders the top-right header theme toggle button, applies the persisted theme before first body paint via a CSP-compliant external script, and defines high-contrast light-mode tokens and badge overrides
+- **AND** UI unit/e2e tests and root `just ci-quiet` pass
+- **Status:** CLOSED 2026-12-13 — Added `:root[data-theme="light"]` tokens, feed-badge overrides, theme-reactive agent avatars, pre-paint theme restoration in `shared.js`, and the top-right `#theme-toggle` button across all six pages. Verified with 8/8 green `T-276` unit browser tests (42/42 WCAG AA >= 4.5:1 checks), 430/430 green `just test-ui-e2e`, and root `just ci-quiet` exit 0.

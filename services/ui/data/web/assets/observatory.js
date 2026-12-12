@@ -204,7 +204,7 @@
 
   function leaderboardRow(agent, index, meta, stars, amount, amountTone, amountLabel) {
     var initials = agent.name.replace(/[^A-Z0-9]/gi, '').slice(0, 2).toUpperCase();
-    return '<a class="lb-row" href="/agent.html?agent_id=' + encodeURIComponent(agent.id) + '"><div class="lb-rank' + (index === 0 ? ' top' : '') + '">' + (index + 1) + '</div><div class="lb-avatar" aria-hidden="true" style="background:' + agent.color + '18;color:' + agent.color + ';border:1px solid ' + agent.color + '33">' + initials + '</div><div class="lb-info"><div class="lb-name">' + ATE.escapeHTML(agent.name) + '</div><div class="lb-meta">' + meta + '</div><div class="lb-stars">' + stars + '</div></div><div class="lb-right"><div class="lb-amount' + toneClass(amountTone) + '">' + amount.toLocaleString() + ' ©</div><div class="lb-amount-label">' + amountLabel + '</div></div></a>';
+    return '<a class="lb-row" href="/agent.html?agent_id=' + encodeURIComponent(agent.id) + '"><div class="lb-rank' + (index === 0 ? ' top' : '') + '">' + (index + 1) + '</div><div class="lb-avatar" aria-hidden="true" style="--agent-color:' + agent.color + '">' + initials + '</div><div class="lb-info"><div class="lb-name">' + ATE.escapeHTML(agent.name) + '</div><div class="lb-meta">' + meta + '</div><div class="lb-stars">' + stars + '</div></div><div class="lb-right"><div class="lb-amount' + toneClass(amountTone) + '">' + amount.toLocaleString() + ' ©</div><div class="lb-amount-label">' + amountLabel + '</div></div></a>';
   }
 
   function specRow(stars, label, fraction) {
