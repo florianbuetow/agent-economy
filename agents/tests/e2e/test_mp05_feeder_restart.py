@@ -184,7 +184,7 @@ def _bind_normal_actor(child: _OwnedChild) -> int:
     deadline = time.monotonic() + _TIMEOUT_SECONDS
     while time.monotonic() < deadline:
         listing = subprocess.run(
-            ["/bin/ps", "-axo", "pid=,pgid=,command="],
+            ["/bin/ps", "-axww", "-o", "pid=,pgid=,command="],
             check=True,
             capture_output=True,
             text=True,

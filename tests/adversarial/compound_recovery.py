@@ -185,7 +185,7 @@ async def _publish_and_accept(
 ) -> tuple[str, int]:
     lost_transport = _LostPostingAck(runtime.service_url("task-board"))
     await poster._http.aclose()
-    poster._http = httpx.AsyncClient(transport=lost_transport)
+    poster._http = httpx.AsyncClient(transport=lost_transport, timeout=30.0)
     intent = poster.prepare_task_posting(
         "Compound recovery",
         "Return exact output and survive every injected fault.",
