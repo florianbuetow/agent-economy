@@ -1081,6 +1081,8 @@ test-integration-all:
     printf "\n"
     printf "\033[0;34m=== Running Per-Service Integration Tests ===\033[0m\n"
     printf "\n"
+    cd "$root/agents" && just init
+    cd "$root"
     uv run --directory "$root/services/db-gateway" \
         "$root/scripts/isolated_test_runtime.py" -- \
         just _test-integration-suites
