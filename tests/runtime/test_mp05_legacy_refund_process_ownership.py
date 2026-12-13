@@ -110,6 +110,7 @@ def test_sentinel_gate_release_failure_has_child_and_descriptor_owners(
 
 
 def test_board_log_close_failure_reaps_child_closes_gate_and_preserves_cleanup_error(
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     reservation = _FakeReservation(_FakeSocket())
@@ -122,7 +123,7 @@ def test_board_log_close_failure_reaps_child_closes_gate_and_preserves_cleanup_e
         nonlocal captured
         captured = real_start(
             ["/bin/sleep", "60"],
-            cwd="/private/tmp",
+            cwd=tmp_path,
             env=dict(os.environ),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

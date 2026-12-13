@@ -41,13 +41,15 @@ def _force_cleanup(
 
 def _capturing_start(
     captured: list[tuple[subprocess.Popen[bytes], int, int, int]],
+    *,
+    cwd: Path,
 ) -> Any:
     real_start = proof._start_owned_launch
 
     def start(*_args: Any, **_kwargs: Any) -> tuple[subprocess.Popen[bytes], int, int, int]:
         launched = real_start(
             ["/bin/sleep", "60"],
-            cwd="/private/tmp",
+            cwd=cwd,
             env=dict(os.environ),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -71,7 +73,7 @@ def test_launch_release_failure_preserves_primary_and_reaps_owned_child(
         real_release(descriptor)
         raise BrokenPipeError("injected native gate release failure")
 
-    monkeypatch.setattr(proof, "_start_owned_launch", _capturing_start(captured))
+    monkeypatch.setattr(proof, "_start_owned_launch", _capturing_start(captured, cwd=tmp_path))
     monkeypatch.setattr(proof, "_release_owned_launch", fail_release)
     ownership = contextlib.ExitStack()
     try:
@@ -99,18 +101,19 @@ def test_launch_release_failure_preserves_primary_and_reaps_owned_child(
 
 
 def test_launch_log_close_failure_preserves_primary_and_cleanup_failure(
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     captured: list[tuple[subprocess.Popen[bytes], int, int, int]] = []
     cleanup_failures: list[BaseException] = []
-    monkeypatch.setattr(proof, "_start_owned_launch", _capturing_start(captured))
+    monkeypatch.setattr(proof, "_start_owned_launch", _capturing_start(captured, cwd=tmp_path))
     ownership = contextlib.ExitStack()
     primary: BaseException | None = None
     try:
         try:
             proof._launch(
                 ["ignored"],
-                cwd=Path("/private/tmp"),
+                cwd=tmp_path,
                 env={},
                 log_path=_CloseFailurePath(),  # type: ignore[arg-type]
                 ownership=ownership,
