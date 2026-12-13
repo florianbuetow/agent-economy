@@ -192,6 +192,7 @@ The `agents/` runtime (task-feeder + math-worker loops) can drive steps 1–7 en
 - **Never commit or push on weekdays from 08:00 inclusive until 18:00 exclusive, Europe/Amsterdam.** Both are allowed outside those hours and all day Saturday/Sunday. Check the actual local date and time immediately before either action.
 - The office-hours rule overrides session-completion instructions to commit or push. Never bypass the hooks or retry a blocked action through another route.
 - This checkout uses `.githooks/pre-commit` and `.githooks/pre-push`, sharing the office-hours guard. Git must resolve `core.hooksPath` to this checkout's `.githooks` directory; cloning does not copy local Git configuration. Preserve any existing hooks when configuring another checkout.
+- **Never rebase** (never run `git rebase` or `git pull --rebase`) and never rewrite git history. Use `git pull --no-rebase` if integrating remote changes.
 - **Never use `git -C <path>`** to operate on other worktrees. Always use the full `git` command from the current working directory.
 
 ## Operating Mode
@@ -420,7 +421,7 @@ Start a new session. Delegate to a sub-agent to implement the service features.
 3. **Update issue status** - Close finished work, update in-progress items
 4. **PUSH TO REMOTE** - This is MANDATORY:
    ```bash
-   git pull --rebase
+   git pull --no-rebase
    git push
    git status  # MUST show "up to date with origin"
    ```
