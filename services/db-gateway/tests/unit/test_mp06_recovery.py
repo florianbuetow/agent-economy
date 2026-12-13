@@ -2240,9 +2240,12 @@ def test_absence_and_maintenance_lock_identity_are_rechecked_before_publication(
     connection.close()
 
     inventory, connection = _source(tmp_path / "replacement")
-    inventory.maintenance_lock_path.unlink()
-    inventory.maintenance_lock_path.write_bytes(b"")
-    inventory.maintenance_lock_path.chmod(0o600)
+    replacement_lock = inventory.maintenance_lock_path.with_name(
+        f"{inventory.maintenance_lock_path.name}.replacement"
+    )
+    replacement_lock.write_bytes(b"")
+    replacement_lock.chmod(0o600)
+    replacement_lock.replace(inventory.maintenance_lock_path)
     with pytest.raises(RecoveryError) as replaced_error:
         create_backup(
             inventory,
