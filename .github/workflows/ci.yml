@@ -13,8 +13,6 @@ permissions:
 jobs:
   ci-quiet:
     runs-on: ubuntu-latest
-    env:
-      TMPDIR: ${{ runner.temp }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -42,4 +40,6 @@ jobs:
           just test-prerequisites
 
       - name: Run full CI (just ci-quiet)
+        env:
+          TMPDIR: ${{ runner.temp }}
         run: just ci-quiet
