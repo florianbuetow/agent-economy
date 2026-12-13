@@ -13,6 +13,8 @@ permissions:
 jobs:
   ci-quiet:
     runs-on: ubuntu-latest
+    env:
+      TMPDIR: ${{ runner.temp }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
